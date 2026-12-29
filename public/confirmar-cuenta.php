@@ -42,7 +42,7 @@ if ($token === '') {
             );
             foreach ($admins as $adminEmail) {
                 if (email_envio_valido((string)$adminEmail)) {
-                    enviar_email_diferido($pdo, null, (string)$adminEmail, 'Nueva cuenta pendiente de aprobación · Adjudicación y Contención', $cuerpo);
+                    enviar_email_diferido($pdo, null, (string)$adminEmail, 'Nueva cuenta pendiente de aprobación · FADUA S.A.', $cuerpo);
                 }
             }
 

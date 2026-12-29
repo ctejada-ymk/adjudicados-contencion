@@ -58,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             if ($transporte !== 'mail') smtp_config_guardar($pdo, $smtp);
             ajuste_set($pdo, 'mail_from', $mail_from);
-            ajuste_set($pdo, 'mail_from_name', $mail_from_name !== '' ? $mail_from_name : 'Adjudicación y Contención · Fiat Fadua');
+            ajuste_set($pdo, 'mail_from_name', $mail_from_name !== '' ? $mail_from_name : 'FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta');
             ajuste_set($pdo, 'mail_transport', $transporte);
             flash_set('Configuración de correo guardada. La contraseña SMTP quedó cifrada en la base.');
         } catch (Throwable $e) {
@@ -90,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             . '<p style="font-size:13px;color:#9CA3AF;">Enviado el ' . e(fmt_datetime(date('Y-m-d H:i:s'))) . ' por ' . e((string)$u['nombre']) . '.</p>'
         );
         $t = mail_transporte();
-        $ok = enviar_email($pdo, null, $dest, 'Prueba de envío · Adjudicación y Contención', $cuerpo, $t !== '' ? $t : null);
+        $ok = enviar_email($pdo, null, $dest, 'Prueba de envío · FADUA S.A.', $cuerpo, $t !== '' ? $t : null);
         if ($ok) {
             flash_set('Correo de prueba enviado a ' . $dest . '. Revisá la bandeja de entrada (y spam).');
         } else {

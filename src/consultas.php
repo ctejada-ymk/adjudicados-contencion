@@ -24,10 +24,17 @@ function panel_columnas_activas(PDO $pdo, int $user_id, array $campos): array
     return $def ?: array_slice($claves_validas, 0, 12);
 }
 
-/** Claves de columnas fijadas (pin) en la tabla. */
+/** Claves de columnas fijadas a la izquierda en la tabla. */
 function panel_columnas_fijas(PDO $pdo, int $user_id): array
 {
     $g = json_decode((string)(get_pref($pdo, $user_id, 'columnas_fijas') ?? ''), true);
+    return is_array($g) ? array_values(array_map('strval', $g)) : [];
+}
+
+/** Claves de columnas fijadas a la derecha en la tabla. */
+function panel_columnas_fijas_derecha(PDO $pdo, int $user_id): array
+{
+    $g = json_decode((string)(get_pref($pdo, $user_id, 'columnas_fijas_derecha') ?? ''), true);
     return is_array($g) ? array_values(array_map('strval', $g)) : [];
 }
 

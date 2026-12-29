@@ -17,7 +17,13 @@ if ($editar_id > 0) {
     $st = $pdo->prepare("SELECT * FROM campos_panel WHERE id = ?");
     $st->execute([$editar_id]);
     $campo_edit = $st->fetch() ?: null;
-    if (!$campo_edit) $editar_id = 0;
+    if (!$campo_edit) {
+        $editar_id = 0;
+    } elseif (campo_panel_bloqueado($campo_edit)) {
+        flash_set('Este campo es automático y no se puede editar.', 'error');
+        header('Location: /administracion/campos.php');
+        exit;
+    }
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -87,7 +93,6 @@ require __DIR__ . '/../../views/header.php';
       <div>
         <p class="text-[11px] font-semibold uppercase tracking-[.22em] text-acentoClaro">Administración</p>
         <h1 class="mt-1 text-2xl font-semibold tracking-tight md:text-3xl">Campos del panel</h1>
-        <p class="mt-1 max-w-2xl text-sm text-white/50">Los 59 campos del sistema se pueden renombrar y reordenar dentro de su pestaña. Los campos nuevos que agregues se guardan aparte y se pueden editar o eliminar (con respaldo).</p>
       </div>
       <a href="/panel.php" class="cta-sec">Volver al panel</a>
     </div>
@@ -120,7 +125,7 @@ require __DIR__ . '/../../views/header.php';
                 <?php if (!$g['campos']): ?>
                   <tr><td colspan="6" class="px-4 py-8 text-center text-sm text-white/40">Sin campos.</td></tr>
                 <?php endif; ?>
-                <?php foreach ($g['campos'] as $i => $c): $es_prot = !empty($c['protegido']); ?>
+                <?php foreach ($g['campos'] as $i => $c): $es_prot = !empty($c['protegido']); $es_bloq = campo_panel_bloqueado($c); ?>
                 <tr class="border-t border-white/5 <?= $editar_id === (int)$c['id'] ? 'bg-acento/[0.08]' : '' ?>">
                   <td class="whitespace-nowrap px-4 py-2.5">
                     <div class="flex items-center gap-1">
@@ -148,6 +153,9 @@ require __DIR__ . '/../../views/header.php';
                     <?php else: ?>
                       <span class="ml-1.5 rounded bg-acento/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-acentoClaro">Nuevo</span>
                     <?php endif; ?>
+                    <?php if ($es_bloq): ?>
+                      <span class="ml-1.5 rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-sky-300" title="Se completa automáticamente; no se puede editar">Automático</span>
+                    <?php endif; ?>
                     <?php if (!$es_prot): ?><div class="mt-0.5 font-mono text-[10px] text-white/30"><?= e((string)$c['clave']) ?></div><?php endif; ?>
                   </td>
                   <td class="whitespace-nowrap px-3 py-2.5 text-white/60"><?= e(CAMPOS_PANEL_TIPOS_LABEL[(string)$c['tipo']] ?? (string)$c['tipo']) ?></td>
@@ -159,8 +167,12 @@ require __DIR__ . '/../../views/header.php';
                     <?php endif; ?>
                   </td>
                   <td class="whitespace-nowrap px-4 py-2.5 text-right">
-                    <a href="/administracion/campos.php?editar=<?= (int)$c['id'] ?>" class="mini-btn inline-flex">Editar</a>
-                    <?php if (!$es_prot): ?>
+                    <?php if ($es_bloq): ?>
+                      <span class="mini-btn inline-flex cursor-not-allowed opacity-40" title="Campo automático: no se puede editar">Bloqueado</span>
+                    <?php else: ?>
+                      <a href="/administracion/campos.php?editar=<?= (int)$c['id'] ?>" class="mini-btn inline-flex">Editar</a>
+                    <?php endif; ?>
+                    <?php if (!$es_prot && !$es_bloq): ?>
                     <form method="post" action="/administracion/campos.php" class="ml-1 inline-flex" onsubmit="return confirm('¿Eliminar el campo «<?= e((string)$c['etiqueta']) ?>» y todos sus valores? Se guarda un respaldo en la base.');">
                       <?= csrf_campo() ?>
                       <input type="hidden" name="accion" value="eliminar">
@@ -186,8 +198,6 @@ require __DIR__ . '/../../views/header.php';
             <p class="mt-1 text-xs text-white/45">
               <?= $edit_protegido ? 'Campo del sistema (N.º ' . (int)$campo_edit['numero'] . '): solo podés cambiar la etiqueta.' : 'Campo nuevo · clave ' . e((string)$campo_edit['clave']) ?>
             </p>
-          <?php else: ?>
-            <p class="mt-1 text-xs text-white/45">Se agrega al final de la pestaña elegida y queda disponible como columna y en la tarjeta.</p>
           <?php endif; ?>
 
           <form method="post" action="/administracion/campos.php" class="mt-5 space-y-4">

@@ -7,6 +7,7 @@ Registro de las decisiones técnicas y de producto tomadas para este sistema, co
 - **Decisión**: PHP 8.3+ sin framework, sin Composer y sin build; Tailwind CSS por CDN; Inter desde Google Fonts; estilos del tema en `views/header.php` (paleta carbón `#09090B` / grafito `#111113`, acento rojo `#EF4444`).
 - **Motivo**: el hosting es Hostinger compartido; no hay que mantener dependencias ni procesos de build, y se replica la arquitectura ya probada de *Ticketera Talo* cambiando el acento violeta por rojo.
 - **Código compartido** en `src/` (fuera del document root); document root en `public/`.
+- **Actualización de marca (v1.0.1)**: "Adjudicación y Contención" → "FADUA S.A." y "Fiat Fadua" → "Registos de Adjudicados y Contención - Plan de Ahorro Salta" (se conservó la ortografía exacta del usuario: "Registos", omisión de la "r").
 
 ## 2. Base de datos: una tabla `registros` con las 59 columnas reales + catálogo en `campos_panel`
 
@@ -97,3 +98,13 @@ Registro de las decisiones técnicas y de producto tomadas para este sistema, co
 ## 13. Cuentas iniciales
 
 - El seed crea un Administrador (`ctejada@yuhmak.com`) y un Espectador (`ctejada@fadua.ar`) con contraseñas conocidas porque el repositorio es público. La documentación y el propio seed insisten en cambiarlas inmediatamente tras el despliegue.
+
+## Cambios de la versión 1.0.1 (aplicados en esta sesión)
+
+- **Panel**: cada columna tiene botones de orden (▲ ▼) y fijación (◄ ►); toolbar reordenado a `Exportar CSV | Exportar MySQL | Columnas | Nuevo registro`.
+- **Columnas drawer**: simplificado a solo checkbox + ▲▼ mover; removed "Fijar" checkbox; pinning lives in header buttons.
+- **Administración de campos**: removed both descriptive texts; ID and calculated dates (45/60/65 días) blocked from editing; ID auto-generates randomly and uniquely per record; dates computed `fecha_envio_30 → +15 → fecha_comunicacion_45 → +15 → fecha_60 → +15 → fecha_comunicacion_65`.
+- **Popup card**: horizontal centered tabs (Adjudicación/Contención); single-row history/comments with highlighted contrasting colors; removed "Todavía no hay comentarios" and "Cada cambio que guardes" texts; backdrop click close disabled.
+- **Globales**: "Adjudicación y Contención" → "FADUA S.A."; "Fiat Fadua" → "Registos de Adjudicados y Contención - Plan de Ahorro Salta" (exact user text kept, "Registos").
+- **Nuevo registro**: opens popup without creating DB row; only creates on save; closing without save doesn't persist.
+- **Filtros drawer**: widened horizontally (`drawer-ancha` with `min(780px,100vw)`); fields displayed in 2 columns (`sm:grid-cols-2`).

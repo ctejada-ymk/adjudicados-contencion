@@ -45,10 +45,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $cuerpo = correo_plantilla(
                 'Tu cuenta fue aprobada',
                 '<p>Hola ' . e((string)$target['nombre']) . ',</p>'
-                . '<p>El Administrador aprobó tu cuenta en <strong>Adjudicación y Contención · Fiat Fadua</strong>. Ya podés iniciar sesión con tu email y la contraseña que registraste.</p>'
+                . '<p>El Administrador aprobó tu cuenta en <strong>FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta</strong>. Ya podés iniciar sesión con tu email y la contraseña que registraste.</p>'
                 . '<p><a href="' . e($login_url) . '" style="display:inline-block;background:#EF4444;color:#09090B;font-weight:bold;text-decoration:none;padding:12px 20px;border-radius:6px;">Iniciar sesión</a></p>'
             );
-            enviar_email_diferido($pdo, null, (string)$target['email'], 'Tu cuenta fue aprobada · Adjudicación y Contención', $cuerpo);
+            enviar_email_diferido($pdo, null, (string)$target['email'], 'Tu cuenta fue aprobada · FADUA S.A.', $cuerpo);
             flash_set('Cuenta de ' . $target['nombre'] . ' aprobada. Se le avisó por email.');
         }
     } elseif ($accion === 'rechazar') {
@@ -63,7 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 '<p>Hola ' . e((string)$target['nombre']) . ',</p>'
                 . '<p>Un Administrador revisó tu solicitud de cuenta y la rechazó. Si creés que es un error, respondé a este correo o contactá al Administrador del sistema.</p>'
             );
-            enviar_email_diferido($pdo, null, (string)$target['email'], 'Solicitud de cuenta rechazada · Adjudicación y Contención', $cuerpo);
+            enviar_email_diferido($pdo, null, (string)$target['email'], 'Solicitud de cuenta rechazada · FADUA S.A.', $cuerpo);
             flash_set('Cuenta de ' . $target['nombre'] . ' rechazada.');
         }
     } elseif ($accion === 'eliminar') {

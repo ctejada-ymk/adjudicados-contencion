@@ -38,7 +38,7 @@ if ($enviar) {
                 . '<p style="font-size:13px;color:#9CA3AF;">Si no pediste este cambio, ignorá este correo: tu contraseña actual sigue funcionando.</p>'
                 . '<p style="font-size:13px;color:#9CA3AF;">Enlace directo:<br>' . e($enlace) . '</p>'
             );
-            enviar_email_diferido($pdo, null, $email, 'Recuperación de contraseña · Adjudicación y Contención', $cuerpo);
+            enviar_email_diferido($pdo, null, $email, 'Recuperación de contraseña · FADUA S.A.', $cuerpo);
         }
         // Respuesta genérica: no revela si el email existe.
         $msg = 'Si el email pertenece a una cuenta, te enviamos un enlace para restablecer la contraseña. El enlace vence en 60 minutos.';

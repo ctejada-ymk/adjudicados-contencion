@@ -18,7 +18,7 @@ const ROLES_LABEL = [
 ];
 
 const ROLES_DESCRIPCION = [
-    'administrador'       => 'Acceso total: edita Adjudicación y Contención, administra usuarios, campos, correo y exportaciones.',
+    'administrador'       => 'Acceso total: edita los registros de FADUA S.A., administra usuarios, campos, correo y exportaciones.',
     'editor_adjudicacion' => 'Puede editar únicamente los campos de la pestaña Adjudicación. Ve Contención en solo lectura.',
     'editor_contencion'   => 'Puede editar únicamente los campos de la pestaña Contención. Ve Adjudicación en solo lectura.',
     'editor_global'       => 'Puede editar todos los campos de Adjudicación y de Contención.',

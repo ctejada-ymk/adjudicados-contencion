@@ -11,7 +11,7 @@ $flash = flash_get();
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><?= e(($titulo ?? 'Adjudicación y Contención') . ' · Adjudicación y Contención · Fiat Fadua') ?></title>
+  <title><?= e((!empty($titulo) ? $titulo . ' · ' : '') . 'FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta') ?></title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -40,10 +40,13 @@ $flash = flash_get();
       .menu-flotante { @apply absolute right-0 z-[70] mt-3 rounded-lg border border-white/10 bg-grafito/95 p-2 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.7)] backdrop-blur-sm; }
       .menu-item { @apply block w-full rounded-md px-3 py-2.5 text-left text-sm text-white/80 transition duration-300 hover:bg-acento/10 hover:text-acento; }
       .drawer { @apply fixed inset-y-0 right-0 z-[65] flex w-[min(500px,100vw)] flex-col border-l border-white/10 bg-grafito/95 p-6 shadow-[0_0_60px_rgba(0,0,0,0.6)] backdrop-blur-sm transition-transform duration-500 ease-out; }
+      .drawer-ancha { width: min(780px, 100vw); }
       .drawer.cerrado { @apply translate-x-full; }
       .mini-btn { @apply rounded-md border border-white/10 px-2.5 py-1 text-xs transition duration-300 hover:-translate-y-0.5 hover:border-acento/50 hover:text-acento disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:translate-y-0 disabled:hover:border-white/10 disabled:hover:text-white; }
-      .tab-vert { @apply flex w-full items-center justify-between gap-2 rounded-md border border-white/10 bg-white/[0.03] px-4 py-3 text-left text-sm font-medium text-white/70 transition duration-300 hover:border-acento/40 hover:text-white; }
-      .tab-vert.activo { @apply border-acento bg-acento/10 text-white shadow-[0_0_20px_rgba(239,68,68,0.2)]; }
+      .tab-horiz { @apply inline-flex items-center justify-center gap-2 rounded-md border border-white/10 bg-white/[0.03] px-6 py-2.5 text-sm font-medium text-white/70 transition duration-300 hover:border-acento/40 hover:text-white; }
+      .tab-horiz.activo { @apply border-acento bg-acento/10 text-white shadow-[0_0_20px_rgba(239,68,68,0.2)]; }
+      .th-btn { @apply inline-flex h-6 w-6 items-center justify-center rounded border border-white/10 bg-white/[0.03] text-[10px] leading-none text-white/45 transition hover:border-acento/60 hover:text-acento; }
+      .th-btn.activo { @apply border-acento/60 bg-acento/15 text-acento; }
     }
   </style>
   <style>
@@ -84,8 +87,8 @@ $flash = flash_get();
   <div class="mx-auto flex w-full flex-wrap items-center justify-between gap-4 px-6 py-4">
     <a href="/panel.php" class="flex items-center gap-3">
       <span class="h-2.5 w-2.5 rounded-full bg-acento shadow-[0_0_12px_#EF4444]"></span>
-      <span class="font-semibold leading-tight tracking-tight">Adjudicación y Contención
-        <span class="block text-[10px] font-medium uppercase tracking-[.18em] text-white/40">Fiat Fadua</span>
+      <span class="font-semibold leading-tight tracking-tight">FADUA S.A.
+        <span class="block max-w-[min(58vw,560px)] text-[9px] font-medium uppercase leading-relaxed tracking-[.08em] text-white/40 sm:text-[10px]">Registos de Adjudicados y Contención - Plan de Ahorro Salta</span>
       </span>
     </a>
     <div class="ml-auto flex flex-wrap items-center gap-4">
@@ -132,9 +135,10 @@ $flash = flash_get();
 <?php elseif (!$ocultar_cta_header): ?>
 <a href="/ingresar.php" class="cta fixed right-4 top-4 z-[70] px-5 py-2.5 text-sm">Iniciar sesión</a>
 <?php else: ?>
-<a href="/ingresar.php" class="fixed left-4 top-4 z-[70] flex items-center gap-2.5 text-sm font-semibold tracking-tight text-white/90 transition hover:text-white">
-  <span class="h-2.5 w-2.5 rounded-full bg-acento shadow-[0_0_12px_#EF4444]"></span>
-  Adjudicación y Contención
-  <span class="text-[10px] font-medium uppercase tracking-[.18em] text-white/40">Fiat Fadua</span>
+<a href="/ingresar.php" class="fixed left-4 top-4 z-[70] flex max-w-[calc(100vw-9rem)] items-start gap-2.5 text-sm font-semibold tracking-tight text-white/90 transition hover:text-white">
+  <span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-acento shadow-[0_0_12px_#EF4444]"></span>
+  <span class="leading-tight">FADUA S.A.
+    <span class="block text-[9px] font-medium uppercase leading-relaxed tracking-[.08em] text-white/40 sm:text-[10px]">Registos de Adjudicados y Contención - Plan de Ahorro Salta</span>
+  </span>
 </a>
 <?php endif; ?>

@@ -37,8 +37,8 @@ require __DIR__ . '/../views/header.php';
   <div class="orbe -left-24 bottom-0 h-80 w-80 bg-acento/5" style="animation-delay:-4s"></div>
   <div class="relative w-full max-w-md">
     <div class="glass p-8 md:p-10">
-      <p class="mb-1 text-[11px] font-semibold uppercase tracking-[.2em] text-acentoClaro">Fiat Fadua</p>
-      <h1 class="mb-2 text-2xl font-semibold tracking-tight">Adjudicación y Contención</h1>
+      <p class="mb-1 text-[10px] font-semibold uppercase leading-relaxed tracking-[.14em] text-acentoClaro">Registos de Adjudicados y Contención - Plan de Ahorro Salta</p>
+      <h1 class="mb-2 text-2xl font-semibold tracking-tight">FADUA S.A.</h1>
       <p class="mb-6 text-sm text-white/55">Ingresá con tu email y tu contraseña.</p>
 
       <?php if ($errors): ?>

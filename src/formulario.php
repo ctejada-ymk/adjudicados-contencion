@@ -15,6 +15,8 @@ function campo_panel_input_html(array $campo, string $valor, bool $editable, arr
     $tipo = (string)$campo['tipo'];
     $etiqueta = (string)$campo['etiqueta'];
     $badge = campo_panel_badge_numero($campo, $duplicadas);
+    $es_bloqueado = campo_panel_bloqueado($campo);
+    if ($es_bloqueado) $editable = false;
     $id = 'campo-' . preg_replace('/[^A-Za-z0-9_\-]/', '_', $clave);
     $name = 'c[' . $clave . ']';
     $ancho = in_array($tipo, ['texto_largo', 'checkbox'], true) ? ' md:col-span-2' : '';
@@ -25,11 +27,21 @@ function campo_panel_input_html(array $campo, string $valor, bool $editable, arr
     if ($badge !== '') {
         $h .= '<span class="rounded bg-acento/10 px-1.5 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-acento/90">' . e($badge) . '</span>';
     }
+    if ($es_bloqueado) {
+        $h .= '<span class="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-sky-300">Automático</span>';
+    }
     $h .= '</label>';
 
     if (!$editable) {
-        $mostrar = trim($valor) === '' ? '—' : ($tipo === 'fecha' ? fmt_date($valor) : $valor);
-        $h .= '<div id="' . e($id) . '" class="campo min-h-[46px] cursor-default whitespace-pre-wrap break-words border-white/5 bg-white/[0.02] text-white/70" title="Solo lectura">' . e($mostrar) . '</div>';
+        if (trim($valor) === '') {
+            $mostrar = $es_bloqueado
+                ? ($clave === 'id_registro' ? 'Se genera automáticamente al guardar.' : 'Se calcula automáticamente.')
+                : '—';
+        } else {
+            $mostrar = $tipo === 'fecha' ? fmt_date($valor) : $valor;
+        }
+        $titulo = $es_bloqueado ? 'Campo automático' : 'Solo lectura';
+        $h .= '<div id="' . e($id) . '" class="campo min-h-[46px] cursor-default whitespace-pre-wrap break-words border-white/5 bg-white/[0.02] text-white/70" title="' . e($titulo) . '">' . e($mostrar) . '</div>';
         $h .= '</div>';
         return $h;
     }

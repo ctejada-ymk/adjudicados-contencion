@@ -89,7 +89,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         . '<p>El Administrador aprobó tu cuenta. Ya podés iniciar sesión:</p>'
                         . '<p><a href="' . e($base . '/ingresar.php') . '" style="display:inline-block;background:#EF4444;color:#09090B;font-weight:bold;text-decoration:none;padding:12px 20px;border-radius:6px;">Iniciar sesión</a></p>'
                     );
-                    enviar_email_diferido($pdo, null, $email, 'Tu cuenta fue aprobada · Adjudicación y Contención', $cuerpo);
+                    enviar_email_diferido($pdo, null, $email, 'Tu cuenta fue aprobada · FADUA S.A.', $cuerpo);
                 }
 
                 $stmt->execute([$id]);

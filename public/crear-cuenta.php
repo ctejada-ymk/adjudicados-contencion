@@ -54,7 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $base = rtrim((string)(app_config()['app']['base_url'] ?? ''), '/');
                 $enlace = $base . '/confirmar-cuenta.php?token=' . urlencode($token);
-                $asunto = 'Confirmá tu cuenta · Adjudicación y Contención';
+                $asunto = 'Confirmá tu cuenta · FADUA S.A.';
                 $cuerpo = correo_plantilla(
                     'Confirmá tu cuenta',
                     '<p>Hola ' . e($nombre) . ',</p>'
@@ -82,7 +82,7 @@ require __DIR__ . '/../views/header.php';
   <div class="orbe -left-24 top-10 h-96 w-96 bg-acento/10"></div>
   <div class="relative mx-auto max-w-xl px-0 pt-10">
     <div class="glass p-8 md:p-10">
-      <p class="mb-1 text-[11px] font-semibold uppercase tracking-[.2em] text-acentoClaro">Fiat Fadua</p>
+      <p class="mb-1 text-[10px] font-semibold uppercase leading-relaxed tracking-[.14em] text-acentoClaro">Registos de Adjudicados y Contención - Plan de Ahorro Salta</p>
       <h2 class="mb-2 text-2xl font-semibold tracking-tight">Crear cuenta de usuario</h2>
       <p class="mb-6 text-sm text-white/55">Completá tus datos. Te enviaremos un email para confirmar tu dirección y luego el Administrador aprobará tu cuenta.</p>
 

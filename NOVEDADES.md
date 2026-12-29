@@ -1,23 +1,27 @@
 # Novedades
 
-Registro de cambios del sistema **Adjudicación y Contención · Fiat Fadua**. Se muestra dentro del sistema en **Novedades**.
+Registro de cambios del sistema **FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta**. Se muestra dentro del sistema en **Novedades**.
 
-## v1.0.0 · 29/12/2026
+## v1.0.1 · 29/12/2026
 
-### Primera versión completa
+### Cambios de la versión 1.0.1
 
-- **Panel de registros** con vista **Tabla** (por defecto) y vista **Calendario** (mensual, con selector de cualquier campo de fecha; por defecto *Fecha de registro*).
-- **Los 59 campos** del catálogo original en dos pestañas verticales dentro de la tarjeta: **Adjudicación** (1–23) y **Contención** (24–59), respetando las etiquetas, opciones y singularidades del catálogo (por ejemplo *Coodeudor*, *Fecha de envió*, *Restricción* como fecha).
-- **Tarjeta del registro** en ventana modal: guardar cambios, eliminar (solo Administrador), **Historial de eventos** con el detalle legible de cada cambio y **Comentarios** en un único hilo por registro.
-- **Historial de eventos** automático: cada alta y cada cambio de campo queda registrado con usuario, fecha, hora, valor anterior y valor nuevo (los campos vacíos se muestran como `(vacío)`; las etiquetas repetidas se distinguen con su número original, por ejemplo *Observaciones (N.º 48)*).
-- **Comentarios**: cada comentario nuevo envía un email a **todos los usuarios activos**, uno por destinatario y sin copias, con asunto `[REG-000001] Nuevo comentario` y el hilo armado con `In-Reply-To` / `References`.
-- **Roles y permisos**: Administrador, Editor de Adjudicación, Editor de Contención, Editor Global y Espectador. La edición de campos y los botones se ajustan al rol; los campos no permitidos se muestran en solo lectura.
-- **Filtros**: búsqueda general, rango de *Fecha de registro*, filtro por cada campo de lista, combinación guardada como filtros favoritos (chips) y limpieza rápida.
-- **Columnas configurables**: elegir columnas visibles, ordenarlas, fijarlas a la izquierda y restaurar las columnas por defecto; se guarda por usuario.
-- **Exportaciones**: CSV con todos los campos del catálogo (respeta los filtros activos) y volcado MySQL de las tablas de registros (solo Administrador).
-- **Usuarios**: registro público con confirmación de email y aprobación del Administrador; alta directa de usuarios activos por el Administrador; edición de datos, rol, estado y contraseña; aprobación y rechazo desde *Ver usuarios*.
-- **Recuperación de contraseña** con enlace único por email (vence en 60 minutos y sirve una sola vez).
-- **Administración de campos del panel**: renombrar y reordenar los 59 campos del sistema; agregar campos nuevos (texto, texto largo, número, fecha, teléfono, lista, casillas) sin tocar la estructura de la base, con eliminación segura y respaldo.
-- **Correo · diagnóstico**: configuración SMTP desde el panel con contraseña cifrada en la base (AES-256-GCM), remitente, transporte, correo de prueba, últimos 30 envíos y reintento manual de pendientes.
-- **Seguridad**: contraseñas con `password_hash` (bcrypt), sesiones PHP con cookies `HttpOnly`/`SameSite=Lax`, token CSRF por formulario, consultas preparadas PDO, `.htaccess` que restringe el acceso a `pdaadjcon.fadua.ar` (y `localhost`/`127.0.0.1` para desarrollo), fuerza HTTPS y bloquea carpetas internas y archivos ocultos.
-- **Novedades**: esta pantalla, alimentada desde `NOVEDADES.md`.
+#### Panel (7 mejoras)
+
+1. **Encabezado de columnas con orden y fijación**: cada columna de datos ahora tiene botones para ascender (▼) y descender (▲), y para fijar a la izquierda (◄) o derecha (►). El orden de la barra superior ahora es: **Exportar CSV | Exportar MySQL | Columnas | Nuevo registro**.
+
+2. **Cajón de columnas simplificado**: la función del cajón se redujo a mostrar/ocultar columnas mediante checkbox y reordenar verticalmente (▲ ▼). Se eliminó la casilla "Fijar" — el fijado ahora vive exclusivamente en los botones del encabezado de tabla.
+
+3. **Administración de campos**: se eliminaron ambos textos descriptivos de la página. El campo **ID** (`id_registro`) está bloqueado para edición y se genera automáticamente y de forma única por cada registro al guardar. Las fechas calculadas (**Fecha de comunicación a los 45 días**, **Fecha a los 60 días**, **Fecha de comunicación a los 65 días**) también están bloqueadas: se calculan automáticamente a partir de *Fecha de envío a los 30 días* sumando +15 días en cada etapa (`fecha_envio_30 → +15 → fecha_comunicacion_45 → +15 → fecha_60 → +15 → fecha_comunicacion_65`). El servidor bloquea cualquier intento de edición y la UI muestra "Automático"/"Bloqueado".
+
+4. **Tarjeta popup**: las pestañas **Adjudicación/Contención** ahora son horizontales y centradas en la parte superior. El **Historial de eventos** y los **Comentarios** se muestran cada uno en una sola fila, con las variables (usuario, campo, valores, fechas) destacadas en colores contrastantes (`text-acentoClaro`, `text-amber-300`, `text-emerald-300`, `text-violet-300`, `text-sky-300`). Se eliminaron los textos: *"Todavía no hay comentarios. Escribí el primero: se envía por email a todos los usuarios activos"* y *"Cada cambio que guardes queda registrado en el Historial de eventos con tu nombre, la fecha y la hora"*. El popup ya no se cierra al hacer clic en el espacio negro fuera de la tarjeta; el botón X y la tecla Escape siguen funcionando.
+
+5. **Etiquetas globales**: "Adjudicación y Contención" se reemplaza por **"FADUA S.A."** y "Fiat Fadua" por **"Registos de Adjudicados y Contención - Plan de Ahorro Salta"** (se mantuvo la ortografía exacta del usuario: "Registos", con omisión de la "r").
+
+6. **Nuevo registro**: al hacer clic en "Nuevo registro" se abre el popup para un registro sin guardar. **El registro solo se crea en la base de datos cuando el usuario guarda los valores** ingresados en el popup. Si el usuario cierra el popup sin guardar, no se crea ninguna fila. Anteriormente se creaba automáticamente una fila vacía.
+
+7. **Cajón de filtros**: el contenedor se amplió horizontalmente (`drawer drawer-ancha` con `min(780px, 100vw)`) y los campos de filtro ahora se distribuyen en **2 columnas** (grid `grid-cols-1 gap-3 sm:grid-cols-2`) en lugar de una sola columna.
+
+### v1.0.0 · 29/12/2026
+
+*(Versión base — sin los cambios de la presente sesión)*

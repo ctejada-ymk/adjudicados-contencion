@@ -34,10 +34,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($accion === 'guardar_columnas') {
         $validas = array_map(fn($c) => (string)$c['clave'], $campos);
         $sel = array_values(array_intersect(array_map('strval', (array)($_POST['columnas'] ?? [])), $validas));
-        $fij = array_values(array_intersect(array_map('strval', (array)($_POST['fijas'] ?? [])), $sel));
+        // Las columnas fijadas se manejan desde el encabezado de la tabla:
+        // acá solo se conservan las que siguen visibles.
+        $fij_izq = array_values(array_intersect(panel_columnas_fijas($pdo, (int)$u['id']), $sel));
+        $fij_der = array_values(array_intersect(panel_columnas_fijas_derecha($pdo, (int)$u['id']), $sel));
         set_pref($pdo, (int)$u['id'], 'columnas_panel', json_encode($sel, JSON_UNESCAPED_UNICODE));
-        set_pref($pdo, (int)$u['id'], 'columnas_fijas', json_encode($fij, JSON_UNESCAPED_UNICODE));
+        set_pref($pdo, (int)$u['id'], 'columnas_fijas', json_encode($fij_izq, JSON_UNESCAPED_UNICODE));
+        set_pref($pdo, (int)$u['id'], 'columnas_fijas_derecha', json_encode($fij_der, JSON_UNESCAPED_UNICODE));
         flash_set('Columnas guardadas.');
+    } elseif ($accion === 'fijar_columna') {
+        $clave = (string)($_POST['clave'] ?? '');
+        $lado = (string)($_POST['lado'] ?? '');
+        $activas = panel_columnas_activas($pdo, (int)$u['id'], $campos);
+        if (in_array($clave, $activas, true) && in_array($lado, ['izq', 'der'], true)) {
+            $izq = panel_columnas_fijas($pdo, (int)$u['id']);
+            $der = panel_columnas_fijas_derecha($pdo, (int)$u['id']);
+            if ($lado === 'izq') {
+                if (in_array($clave, $izq, true)) {
+                    $izq = array_values(array_diff($izq, [$clave]));
+                } else {
+                    $izq[] = $clave;
+                    $der = array_values(array_diff($der, [$clave]));
+                }
+            } else {
+                if (in_array($clave, $der, true)) {
+                    $der = array_values(array_diff($der, [$clave]));
+                } else {
+                    $der[] = $clave;
+                    $izq = array_values(array_diff($izq, [$clave]));
+                }
+            }
+            $izq = array_values(array_intersect($activas, $izq));
+            $der = array_values(array_intersect($activas, $der));
+            set_pref($pdo, (int)$u['id'], 'columnas_fijas', json_encode($izq, JSON_UNESCAPED_UNICODE));
+            set_pref($pdo, (int)$u['id'], 'columnas_fijas_derecha', json_encode($der, JSON_UNESCAPED_UNICODE));
+            if (in_array($clave, $izq, true)) flash_set('Columna fijada a la izquierda.');
+            elseif (in_array($clave, $der, true)) flash_set('Columna fijada a la derecha.');
+            else flash_set('Columna desfijada.');
+        }
     } elseif ($accion === 'guardar_filtro') {
         $nombre = trim((string)($_POST['nombre'] ?? ''));
         $qs = panel_query_sanitizar((string)($_POST['filtro_qs'] ?? ''));
@@ -85,13 +119,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // ---------------------------------------------------------------------------
 $columnas_activas = panel_columnas_activas($pdo, (int)$u['id'], $campos);
 $columnas_fijas = panel_columnas_fijas($pdo, (int)$u['id']);
-$cols_tabla = [];
-foreach ($columnas_fijas as $cl) {
-    if (in_array($cl, $columnas_activas, true) && isset($por_clave[$cl])) $cols_tabla[] = $por_clave[$cl];
-}
+$columnas_fijas_der = panel_columnas_fijas_derecha($pdo, (int)$u['id']);
+$cols_izq = [];
+$cols_mid = [];
+$cols_der = [];
 foreach ($columnas_activas as $cl) {
-    if (!in_array($cl, $columnas_fijas, true) && isset($por_clave[$cl])) $cols_tabla[] = $por_clave[$cl];
+    if (!isset($por_clave[$cl])) continue;
+    if (in_array($cl, $columnas_fijas, true)) $cols_izq[] = $por_clave[$cl];
+    elseif (in_array($cl, $columnas_fijas_der, true)) $cols_der[] = $por_clave[$cl];
+    else $cols_mid[] = $por_clave[$cl];
 }
+$cols_tabla = array_merge($cols_izq, $cols_mid, $cols_der);
 
 $filtros_guardados = json_decode((string)(get_pref($pdo, (int)$u['id'], 'filtros_guardados') ?? ''), true);
 if (!is_array($filtros_guardados)) $filtros_guardados = [];
@@ -150,24 +188,22 @@ require __DIR__ . '/../views/header.php';
         <span class="ml-2 text-xs text-white/45"><?= (int)$total_registros ?> registro<?= $total_registros === 1 ? '' : 's' ?></span>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        <a href="/exportar.php?<?= e(http_build_query(array_merge(['tipo' => 'csv'], $filtros_qs))) ?>" class="cta-sec h-10 px-4 text-[13px]">Exportar CSV</a>
+        <?php if (es_admin($u)): ?>
+        <a href="/exportar.php?<?= e(http_build_query(array_merge(['tipo' => 'sql'], $filtros_qs))) ?>" class="cta-sec h-10 px-4 text-[13px]">Exportar MySQL</a>
+        <?php endif; ?>
         <?php if ($vista === 'tabla'): ?>
         <button id="btn-columnas" type="button" class="cta-sec h-10 px-4 text-[13px]">
           <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
           Columnas
         </button>
         <?php endif; ?>
-        <a href="/exportar.php?<?= e(http_build_query(array_merge(['tipo' => 'csv'], $filtros_qs))) ?>" class="cta-sec h-10 px-4 text-[13px]">Exportar CSV</a>
-        <?php if (es_admin($u)): ?>
-        <a href="/exportar.php?<?= e(http_build_query(array_merge(['tipo' => 'sql'], $filtros_qs))) ?>" class="cta-sec h-10 px-4 text-[13px]">Exportar MySQL</a>
+        <?php if (puede_editar_algo($u)): ?>
+        <button type="button" id="btn-nuevo-registro" class="cta h-10 px-4 text-[13px]">
+          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          Nuevo registro
+        </button>
         <?php endif; ?>
-        <form method="post" action="/crear_registro.php">
-          <?= csrf_campo() ?>
-          <input type="hidden" name="volver" value="<?= e($volver_qs) ?>">
-          <button type="submit" class="cta h-10 px-4 text-[13px]">
-            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-            Nuevo registro
-          </button>
-        </form>
       </div>
     </div>
 
@@ -201,27 +237,43 @@ require __DIR__ . '/../views/header.php';
     <?php else: ?>
     <div class="glass overflow-hidden">
       <div class="overflow-auto">
-        <table id="tabla-panel" class="w-full border-collapse text-left text-[13px]">
+        <table id="tabla-panel" class="w-full border-collapse text-left text-[13px]"
+          data-pin-izq="<?= e(json_encode(array_values(array_intersect($columnas_activas, $columnas_fijas)))) ?>"
+          data-pin-der="<?= e(json_encode(array_values(array_intersect($columnas_activas, $columnas_fijas_der)))) ?>">
           <thead class="sticky top-0 z-10 bg-grafito/95 backdrop-blur">
             <tr>
-              <?php foreach ($cols_tabla as $c): $cl = (string)$c['clave']; $es_fija = in_array($cl, $columnas_fijas, true); ?>
-              <th data-sort="<?= e($cl) ?>" class="<?= $es_fija ? 'sticky left-0 z-20 bg-grafito ' : '' ?>cursor-pointer select-none whitespace-nowrap border-b border-white/10 px-4 py-3 font-semibold text-white/80 transition hover:text-acento" title="Clic para ordenar">
-                <span class="inline-flex items-center gap-1.5">
-                  <?php if ($es_fija): ?><svg viewBox="0 0 24 24" class="h-3 w-3 text-acento" fill="currentColor"><path d="M12 2l2.4 6.9L21 9.3l-5.3 4.6L17.3 21 12 17.2 6.7 21l1.6-7.1L3 9.3l6.6-.4z"/></svg><?php endif; ?>
-                  <?= e((string)$c['etiqueta']) ?>
-                  <span class="sort-ind text-[10px] text-white/30">↕</span>
+              <?php foreach ($cols_tabla as $c):
+                $cl = (string)$c['clave'];
+                $es_fija_izq = in_array($cl, $columnas_fijas, true);
+                $es_fija_der = in_array($cl, $columnas_fijas_der, true);
+                $clase_pin = ($es_fija_izq || $es_fija_der) ? 'sticky z-20 bg-grafito' : '';
+              ?>
+              <th data-col="<?= e($cl) ?>" class="<?= $clase_pin ?> whitespace-nowrap border-b border-white/10 px-4 py-3 font-semibold text-white/80">
+                <span class="flex items-center justify-between gap-2">
+                  <span class="inline-flex items-center gap-1.5"><?= e((string)$c['etiqueta']) ?></span>
+                  <span class="inline-flex items-center gap-0.5">
+                    <button type="button" class="th-btn" data-sort-dir="asc" data-col-target="<?= e($cl) ?>" title="Ordenar ascendente" aria-label="Ordenar <?= e((string)$c['etiqueta']) ?> ascendente">▲</button>
+                    <button type="button" class="th-btn" data-sort-dir="desc" data-col-target="<?= e($cl) ?>" title="Ordenar descendente" aria-label="Ordenar <?= e((string)$c['etiqueta']) ?> descendente">▼</button>
+                    <button type="button" class="th-btn<?= $es_fija_izq ? ' activo' : '' ?>" data-pin="izq" data-col-target="<?= e($cl) ?>" title="Fijar a la izquierda" aria-label="Fijar <?= e((string)$c['etiqueta']) ?> a la izquierda">◄</button>
+                    <button type="button" class="th-btn<?= $es_fija_der ? ' activo' : '' ?>" data-pin="der" data-col-target="<?= e($cl) ?>" title="Fijar a la derecha" aria-label="Fijar <?= e((string)$c['etiqueta']) ?> a la derecha">►</button>
+                  </span>
                 </span>
               </th>
               <?php endforeach; ?>
-              <th class="whitespace-nowrap border-b border-white/10 px-4 py-3 text-right font-semibold text-white/50">Abrir</th>
+              <th data-accion="1" class="sticky right-0 z-20 whitespace-nowrap border-b border-white/10 bg-grafito px-4 py-3 text-right font-semibold text-white/50">Abrir</th>
             </tr>
             <tr class="bg-grafito/80">
-              <?php foreach ($cols_tabla as $c): ?>
-              <th class="<?= in_array((string)$c['clave'], $columnas_fijas, true) ? 'sticky left-0 z-20 bg-grafito ' : '' ?>border-b border-white/10 px-2 py-1.5">
-                <input type="search" data-buscar-col="<?= e((string)$c['clave']) ?>" placeholder="Buscar…" class="w-full min-w-[110px] rounded border border-white/10 bg-carbon/70 px-2 py-1 text-[12px] font-normal text-white outline-none placeholder:text-white/25 focus:border-acento/70" aria-label="Buscar en <?= e((string)$c['etiqueta']) ?>">
+              <?php foreach ($cols_tabla as $c):
+                $cl = (string)$c['clave'];
+                $es_fija_izq = in_array($cl, $columnas_fijas, true);
+                $es_fija_der = in_array($cl, $columnas_fijas_der, true);
+                $clase_pin = ($es_fija_izq || $es_fija_der) ? 'sticky z-20 bg-grafito' : '';
+              ?>
+              <th data-col="<?= e($cl) ?>" class="<?= $clase_pin ?> border-b border-white/10 px-2 py-1.5">
+                <input type="search" data-buscar-col="<?= e($cl) ?>" placeholder="Buscar…" class="w-full min-w-[110px] rounded border border-white/10 bg-carbon/70 px-2 py-1 text-[12px] font-normal text-white outline-none placeholder:text-white/25 focus:border-acento/70" aria-label="Buscar en <?= e((string)$c['etiqueta']) ?>">
               </th>
               <?php endforeach; ?>
-              <th class="border-b border-white/10"></th>
+              <th data-accion="1" class="sticky right-0 z-20 border-b border-white/10 bg-grafito"></th>
             </tr>
           </thead>
           <tbody>
@@ -236,11 +288,11 @@ require __DIR__ . '/../views/header.php';
               <?php foreach ($cols_tabla as $c):
                 $cl = (string)$c['clave'];
                 $texto = campo_panel_valor($c, $r, $vn);
-                $es_fija = in_array($cl, $columnas_fijas, true);
+                $es_fija = in_array($cl, $columnas_fijas, true) || in_array($cl, $columnas_fijas_der, true);
               ?>
-              <td data-col="<?= e($cl) ?>" class="<?= $es_fija ? 'sticky left-0 z-[5] bg-grafito ' : '' ?>max-w-[340px] truncate px-4 py-3 <?= $texto === '—' ? 'text-white/30' : 'text-white/85' ?>" title="<?= e($texto) ?>"><?= e($texto) ?></td>
+              <td data-col="<?= e($cl) ?>" class="<?= $es_fija ? 'sticky z-[5] bg-grafito ' : '' ?>max-w-[340px] truncate px-4 py-3 <?= $texto === '—' ? 'text-white/30' : 'text-white/85' ?>" title="<?= e($texto) ?>"><?= e($texto) ?></td>
               <?php endforeach; ?>
-              <td class="whitespace-nowrap px-4 py-3 text-right">
+              <td data-accion="1" class="sticky right-0 z-[5] whitespace-nowrap bg-grafito px-4 py-3 text-right">
                 <button type="button" class="mini-btn" data-abrir="<?= $rid ?>">Abrir</button>
               </td>
             </tr>
@@ -323,7 +375,7 @@ require __DIR__ . '/../views/header.php';
 
 <!-- ===================== DRAWER FILTROS ===================== -->
 <div id="filtros-overlay" class="fixed inset-0 z-[60] hidden bg-black/60 backdrop-blur-[2px]"></div>
-<aside id="drawer-filtros" class="drawer cerrado" aria-label="Filtros">
+<aside id="drawer-filtros" class="drawer drawer-ancha cerrado" aria-label="Filtros">
   <div class="mb-4 flex items-center justify-between">
     <h3 class="text-lg font-semibold tracking-tight">Filtros</h3>
     <button type="button" class="icono-btn" data-cerrar-filtros aria-label="Cerrar filtros">
@@ -354,9 +406,9 @@ require __DIR__ . '/../views/header.php';
       <?php if ($campos_lista): ?>
       <div>
         <h4 class="mb-2 text-xs font-semibold uppercase tracking-wide text-white/45">Filtros por campo</h4>
-        <div class="space-y-3.5">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <?php foreach ($campos_lista as $c): $cl = (string)$c['clave']; $sel = (string)($filtros['campos'][$cl] ?? ''); ?>
-          <div>
+          <div class="min-w-0">
             <label class="etiqueta" for="fl-<?= e($cl) ?>"><?= e((string)$c['etiqueta']) ?><?= $c['grupo'] === 'contencion' ? ' · Contención' : '' ?></label>
             <select id="fl-<?= e($cl) ?>" name="f_<?= e($cl) ?>" class="campo">
               <option value="">Todos</option>
@@ -403,7 +455,7 @@ require __DIR__ . '/../views/header.php';
     <input type="hidden" name="accion" value="guardar_columnas">
     <input type="hidden" name="volver_qs" value="<?= e($volver_qs) ?>">
     <div id="cols-lista" class="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
-      <?php foreach ($campos as $c): $cl = (string)$c['clave']; $marcada = in_array($cl, $columnas_activas, true); $fija = in_array($cl, $columnas_fijas, true); ?>
+      <?php foreach ($campos as $c): $cl = (string)$c['clave']; $marcada = in_array($cl, $columnas_activas, true); ?>
       <div class="col-row flex items-center gap-2 rounded-md border border-white/10 bg-white/[0.03] px-3 py-2" data-clave="<?= e($cl) ?>">
         <div class="flex flex-col gap-0.5">
           <button type="button" class="btn-col-mover text-[10px] leading-none text-white/35 hover:text-acento" data-dir="-1" title="Subir" aria-label="Subir">▲</button>
@@ -413,10 +465,6 @@ require __DIR__ . '/../views/header.php';
           <input type="checkbox" data-col-check value="<?= e($cl) ?>" class="h-4 w-4 shrink-0 accent-acento"<?= $marcada ? ' checked' : '' ?>>
           <span class="truncate"><?= e((string)$c['etiqueta']) ?></span>
           <?php if (!empty($c['numero'])): ?><span class="ml-auto shrink-0 text-[10px] text-white/35">N.º <?= (int)$c['numero'] ?></span><?php endif; ?>
-        </label>
-        <label class="flex shrink-0 cursor-pointer items-center gap-1 text-[11px] text-white/45" title="Fijar columna a la izquierda">
-          <input type="checkbox" data-col-fija value="<?= e($cl) ?>" class="h-3.5 w-3.5 accent-acento"<?= $fija ? ' checked' : '' ?>>
-          Fijar
         </label>
       </div>
       <?php endforeach; ?>
@@ -481,16 +529,10 @@ require __DIR__ . '/../views/header.php';
       formCols.querySelectorAll('input[type="hidden"][data-dinamico]').forEach(el => el.remove());
       colsLista.querySelectorAll('.col-row').forEach(row => {
         const chk = row.querySelector('[data-col-check]');
-        const fija = row.querySelector('[data-col-fija]');
         if (!chk || !chk.checked) return;
         const h1 = document.createElement('input');
         h1.type = 'hidden'; h1.name = 'columnas[]'; h1.value = chk.value; h1.dataset.dinamico = '1';
         formCols.appendChild(h1);
-        if (fija && fija.checked) {
-          const h2 = document.createElement('input');
-          h2.type = 'hidden'; h2.name = 'fijas[]'; h2.value = fija.value; h2.dataset.dinamico = '1';
-          formCols.appendChild(h2);
-        }
       });
     });
     const btnReset = document.getElementById('cols-restablecer');
@@ -498,44 +540,110 @@ require __DIR__ . '/../views/header.php';
       const def = <?= json_encode(panel_columnas_por_defecto()) ?>;
       colsLista.querySelectorAll('.col-row').forEach(row => {
         const chk = row.querySelector('[data-col-check]');
-        const fija = row.querySelector('[data-col-fija]');
         if (chk) chk.checked = def.includes(chk.value);
-        if (fija) fija.checked = false;
       });
     });
   }
 
-  // ---------- Tabla: ordenar y buscar por columna ----------
+  // ---------- Tabla: ordenar, fijar y buscar por columna ----------
   const tabla = document.getElementById('tabla-panel');
   if (tabla) {
     const tbody = tabla.querySelector('tbody');
-    const ths = Array.from(tabla.querySelectorAll('thead tr:first-child th[data-sort]'));
-    ths.forEach((th, idx) => {
-      th.addEventListener('click', () => {
-        const key = th.dataset.sort;
-        const asc = th.dataset.orden !== 'asc';
-        ths.forEach(o => { o.dataset.orden = ''; const s = o.querySelector('.sort-ind'); if (s) s.textContent = '↕'; });
-        th.dataset.orden = asc ? 'asc' : 'desc';
-        const s = th.querySelector('.sort-ind'); if (s) s.textContent = asc ? '↑' : '↓';
-        const filas = Array.from(tbody.querySelectorAll('tr[data-id]'));
-        filas.sort((a, b) => {
-          const ca = a.querySelector('td[data-col="' + key + '"]');
-          const cb = b.querySelector('td[data-col="' + key + '"]');
-          const va = (ca ? ca.textContent : '').trim();
-          const vb = (cb ? cb.textContent : '').trim();
-          const na = va.replace(/[^0-9,.\-]/g, '').replace(/\\./g, '').replace(',', '.');
-          const nb = vb.replace(/[^0-9,.\-]/g, '').replace(/\\./g, '').replace(',', '.');
-          let cmp;
-          if (va !== '' && vb !== '' && va !== '—' && vb !== '—' && !isNaN(Number(na)) && !isNaN(Number(nb)) && /[0-9]/.test(va) && /[0-9]/.test(vb) && !/[A-Za-z]/.test(va) && !/[A-Za-z]/.test(vb)) {
-            cmp = Number(na) - Number(nb);
-          } else {
-            cmp = va.localeCompare(vb, 'es', { numeric: true, sensitivity: 'base' });
-          }
-          return asc ? cmp : -cmp;
+    const ths = Array.from(tabla.querySelectorAll('thead tr:first-child th[data-col]'));
+    const limpiarOrden = () => {
+      tabla.querySelectorAll('[data-sort-dir]').forEach(b => b.classList.remove('activo'));
+    };
+    const ordenar = (key, asc) => {
+      const filas = Array.from(tbody.querySelectorAll('tr[data-id]'));
+      filas.sort((a, b) => {
+        const ca = a.querySelector('td[data-col="' + key + '"]');
+        const cb = b.querySelector('td[data-col="' + key + '"]');
+        const va = (ca ? ca.textContent : '').trim();
+        const vb = (cb ? cb.textContent : '').trim();
+        const na = va.replace(/[^0-9,.\-]/g, '').replace(/\./g, '').replace(',', '.');
+        const nb = vb.replace(/[^0-9,.\-]/g, '').replace(/\./g, '').replace(',', '.');
+        let cmp;
+        if (va !== '' && vb !== '' && va !== '—' && vb !== '—' && !isNaN(Number(na)) && !isNaN(Number(nb)) && /[0-9]/.test(va) && /[0-9]/.test(vb) && !/[A-Za-z]/.test(va) && !/[A-Za-z]/.test(vb)) {
+          cmp = Number(na) - Number(nb);
+        } else {
+          cmp = va.localeCompare(vb, 'es', { numeric: true, sensitivity: 'base' });
+        }
+        return asc ? cmp : -cmp;
+      });
+      filas.forEach(f => tbody.appendChild(f));
+    };
+    ths.forEach(th => {
+      const key = th.dataset.col;
+      th.querySelectorAll('[data-sort-dir]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const asc = btn.dataset.sortDir === 'asc';
+          limpiarOrden();
+          btn.classList.add('activo');
+          ordenar(key, asc);
         });
-        filas.forEach(f => tbody.appendChild(f));
       });
     });
+
+    // Fijar / desfijar a izquierda o derecha (POST normal y recarga).
+    const enviarPin = (clave, lado) => {
+      const form = document.createElement('form');
+      form.method = 'post';
+      form.action = '/panel.php';
+      const params = new URLSearchParams(window.location.search);
+      params.delete('abrir');
+      params.delete('nuevo');
+      const campos = { csrf: csrf, accion: 'fijar_columna', clave: clave, lado: lado, volver_qs: params.toString() };
+      Object.entries(campos).forEach(([name, value]) => {
+        const inp = document.createElement('input');
+        inp.type = 'hidden'; inp.name = name; inp.value = value;
+        form.appendChild(inp);
+      });
+      document.body.appendChild(form);
+      form.submit();
+    };
+    tabla.querySelectorAll('[data-pin]').forEach(btn => {
+      btn.addEventListener('click', () => enviarPin(btn.dataset.colTarget, btn.dataset.pin));
+    });
+
+    // Posicionar columnas fijadas (sticky) con el desplazamiento correcto.
+    const aplicarFijas = () => {
+      let izq = [];
+      let der = [];
+      try { izq = JSON.parse(tabla.dataset.pinIzq || '[]'); } catch (e) {}
+      try { der = JSON.parse(tabla.dataset.pinDer || '[]'); } catch (e) {}
+      const primerTh = (cl) => tabla.querySelector('thead tr:first-child th[data-col="' + cl + '"]');
+      const thAccion = tabla.querySelector('thead tr:first-child th[data-accion]');
+      const anchoAccion = thAccion ? thAccion.getBoundingClientRect().width : 0;
+      tabla.querySelectorAll('thead th[data-col], tbody td[data-col]').forEach(c => {
+        c.style.left = '';
+        c.style.right = '';
+      });
+      let offsetIzq = 0;
+      izq.forEach(cl => {
+        const th = primerTh(cl);
+        if (!th) return;
+        const ancho = th.getBoundingClientRect().width;
+        tabla.querySelectorAll('thead th[data-col="' + cl + '"], tbody td[data-col="' + cl + '"]').forEach(c => {
+          c.style.left = offsetIzq + 'px';
+        });
+        offsetIzq += ancho;
+      });
+      let offsetDer = anchoAccion;
+      [...der].reverse().forEach(cl => {
+        const th = primerTh(cl);
+        if (!th) return;
+        const ancho = th.getBoundingClientRect().width;
+        tabla.querySelectorAll('thead th[data-col="' + cl + '"], tbody td[data-col="' + cl + '"]').forEach(c => {
+          c.style.right = offsetDer + 'px';
+        });
+        offsetDer += ancho;
+      });
+    };
+    aplicarFijas();
+    window.addEventListener('resize', aplicarFijas);
+    window.addEventListener('load', aplicarFijas);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(aplicarFijas);
+
     const aplicarBusquedaColumnas = () => {
       const busquedas = {};
       tabla.querySelectorAll('[data-buscar-col]').forEach(inp => {
@@ -559,26 +667,47 @@ require __DIR__ . '/../views/header.php';
   }
 
   // ---------- Tarjeta (modal) ----------
+  const abrirModalDesdeUrl = async (url) => {
+    const resp = await fetch(url, { headers: { 'X-Requested-With': 'fetch' } });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    modalBody.innerHTML = await resp.text();
+    modal.classList.remove('hidden');
+    document.body.classList.add('overflow-hidden');
+    const sc = modal.querySelector('[data-scroll-modal]');
+    if (sc) sc.scrollTop = 0;
+  };
   window.abrirTarjeta = async function (id, actualizarUrl = true) {
     try {
       const actuales = new URLSearchParams(window.location.search);
       actuales.delete('abrir');
-      const volver = actuales.toString();
-      const url = '/registro.php?id=' + encodeURIComponent(id) + '&modal=1&volver=' + encodeURIComponent(volver);
-      const resp = await fetch(url, { headers: { 'X-Requested-With': 'fetch' } });
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      modalBody.innerHTML = await resp.text();
-      modal.classList.remove('hidden');
-      document.body.classList.add('overflow-hidden');
+      actuales.delete('nuevo');
+      const url = '/registro.php?id=' + encodeURIComponent(id) + '&modal=1&volver=' + encodeURIComponent(actuales.toString());
+      await abrirModalDesdeUrl(url);
       if (actualizarUrl) {
         const p = new URLSearchParams(window.location.search);
+        p.delete('nuevo');
         p.set('abrir', id);
         history.replaceState(null, '', panelBase + '?' + p.toString());
       }
-      const sc = modal.querySelector('[data-scroll-modal]');
-      if (sc) sc.scrollTop = 0;
     } catch (err) {
       alert('No se pudo abrir la tarjeta. ' + err.message);
+    }
+  };
+  window.abrirTarjetaNuevo = async function (actualizarUrl = true) {
+    try {
+      const actuales = new URLSearchParams(window.location.search);
+      actuales.delete('abrir');
+      actuales.delete('nuevo');
+      const url = '/registro.php?nuevo=1&modal=1&volver=' + encodeURIComponent(actuales.toString());
+      await abrirModalDesdeUrl(url);
+      if (actualizarUrl) {
+        const p = new URLSearchParams(window.location.search);
+        p.delete('abrir');
+        p.set('nuevo', '1');
+        history.replaceState(null, '', panelBase + '?' + p.toString());
+      }
+    } catch (err) {
+      alert('No se pudo abrir el nuevo registro. ' + err.message);
     }
   };
   window.cerrarTarjeta = function () {
@@ -586,10 +715,11 @@ require __DIR__ . '/../views/header.php';
     modalBody.innerHTML = '';
     document.body.classList.remove('overflow-hidden');
     const p = new URLSearchParams(window.location.search);
-    if (p.has('abrir')) {
-      p.delete('abrir');
+    const teniaAbierto = p.has('abrir') || p.has('nuevo');
+    p.delete('abrir');
+    p.delete('nuevo');
+    if (teniaAbierto) {
       const qs = p.toString();
-      history.replaceState(null, '', panelBase + (qs ? '?' + qs : ''));
       // Refrescar para ver cambios guardados en la tabla.
       window.location.href = panelBase + (qs ? '?' + qs : '');
     }
@@ -622,7 +752,10 @@ require __DIR__ . '/../views/header.php';
     }
   };
 
-  document.getElementById('modal-fondo').addEventListener('click', () => window.cerrarTarjeta());
+  const btnNuevo = document.getElementById('btn-nuevo-registro');
+  if (btnNuevo) btnNuevo.addEventListener('click', () => window.abrirTarjetaNuevo());
+
+  // El clic en el fondo negro no cierra la tarjeta: solo el botón Cerrar (X).
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !modal.classList.contains('hidden')) window.cerrarTarjeta();
   });
@@ -637,11 +770,14 @@ require __DIR__ . '/../views/header.php';
     }
   });
 
-  // Auto-abrir si la URL trae ?abrir=ID (después de guardar o recargar).
+  // Auto-abrir si la URL trae ?abrir=ID (después de guardar o recargar)
+  // o ?nuevo=1 (Nuevo registro / error al guardar un alta).
   const params = new URLSearchParams(window.location.search);
   const abrir = params.get('abrir');
   if (abrir && /^\d+$/.test(abrir)) {
     window.abrirTarjeta(abrir, false);
+  } else if (params.get('nuevo') === '1') {
+    window.abrirTarjetaNuevo(false);
   }
 })();
 </script>

@@ -1,15 +1,18 @@
 <?php
 // Tarjeta del registro: fragmento HTML para el modal (?modal=1) o página completa.
+// También renderiza la tarjeta vacía de "Nuevo registro" (?nuevo=1&modal=1):
+// el registro recién se crea al guardar (ver guardar_registro.php).
 require_once __DIR__ . '/../src/bootstrap.php';
 require_auth();
 
 $u = current_user();
 $es_modal = !empty($_GET['modal']);
 $id = (int)($_GET['id'] ?? 0);
+$es_nuevo = $id <= 0 && !empty($_GET['nuevo']);
 $volver = panel_query_sanitizar((string)($_GET['volver'] ?? ''));
 
 $registro = $id > 0 ? registro_cargar($pdo, $id) : null;
-if (!$registro) {
+if (!$es_nuevo && !$registro) {
     http_response_code(404);
     if ($es_modal) {
         echo '<div class="glass p-8 text-center text-sm text-rose-200">Registro no encontrado. <button type="button" class="mini-btn ml-2" onclick="cerrarTarjeta()">Cerrar</button></div>';
@@ -22,9 +25,20 @@ if (!$registro) {
     exit;
 }
 
+if ($es_nuevo) {
+    $id = 0;
+    $registro = [
+        'id' => 0,
+        'codigo' => '',
+        'nombre_apellido' => '',
+        'creado_en' => null,
+        'actualizado_en' => null,
+    ];
+}
+
 $campos = campos_panel_listar($pdo, true);
 $duplicadas = campos_panel_etiquetas_duplicadas($campos);
-$valores_nuevos = registros_campos_cargar($pdo, [$id])[$id] ?? [];
+$valores_nuevos = (!$es_nuevo && $id > 0) ? (registros_campos_cargar($pdo, [$id])[$id] ?? []) : [];
 
 $campos_adj = array_values(array_filter($campos, fn($c) => (string)$c['grupo'] === 'adjudicacion'));
 $campos_con = array_values(array_filter($campos, fn($c) => (string)$c['grupo'] === 'contencion'));
@@ -34,12 +48,12 @@ $puede_con = puede_editar_grupo($u, 'contencion');
 $puede_algo = $puede_adj || $puede_con;
 $es_admin = es_admin($u);
 
-$historial = registro_historial($pdo, $id);
-$comentarios = registro_comentarios($pdo, $id);
+$historial = $es_nuevo ? [] : registro_historial($pdo, $id);
+$comentarios = $es_nuevo ? [] : registro_comentarios($pdo, $id);
 $nombre = trim((string)($registro['nombre_apellido'] ?? ''));
-$codigo = (string)$registro['codigo'];
+$codigo = $es_nuevo ? '' : (string)$registro['codigo'];
 
-$titulo = $codigo . ' · ' . ($nombre !== '' ? $nombre : 'Registro');
+$titulo = $es_nuevo ? 'Nuevo registro' : ($codigo . ' · ' . ($nombre !== '' ? $nombre : 'Registro'));
 $render_campos = function (array $lista, string $grupo) use ($registro, $valores_nuevos, $u, $duplicadas, $puede_adj, $puede_con): void {
     $editable_grupo = $grupo === 'adjudicacion' ? $puede_adj : $puede_con;
     if (!$editable_grupo) {
@@ -51,7 +65,7 @@ $render_campos = function (array $lista, string $grupo) use ($registro, $valores
     echo '<div class="grid gap-4 md:grid-cols-2">';
     foreach ($lista as $campo) {
         $valor = campo_panel_valor_crudo($campo, $registro, $valores_nuevos);
-        $editable = puede_editar_campo($u, $campo);
+        $editable = puede_editar_campo($u, $campo) && !campo_panel_bloqueado($campo);
         echo campo_panel_input_html($campo, $valor, $editable, $duplicadas);
     }
     echo '</div>';
@@ -60,17 +74,19 @@ $render_campos = function (array $lista, string $grupo) use ($registro, $valores
 if (!$es_modal) {
     require __DIR__ . '/../views/header.php';
     echo '<section class="pantalla relative overflow-hidden bg-carbon px-4 py-8 md:px-6"><div class="orbe -right-24 top-0 h-96 w-96 bg-acento/10"></div><div class="relative mx-auto w-full max-w-5xl">';
-} else {
-    echo '<div class="glass overflow-hidden bg-grafito/95 shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)]" data-scroll-modal>';
 }
-?>
+?><div class="glass overflow-hidden bg-grafito/95 shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)]" data-scroll-modal>
   <!-- Cabecera -->
   <div class="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 px-5 py-5 md:px-6">
     <div class="min-w-0">
-      <p class="text-[11px] font-semibold uppercase tracking-[.22em] text-acentoClaro"><?= e($codigo) ?></p>
-      <h2 class="mt-0.5 truncate text-xl font-semibold tracking-tight md:text-2xl"><?= e($nombre !== '' ? $nombre : 'Registro sin nombre') ?></h2>
+      <p class="text-[11px] font-semibold uppercase tracking-[.22em] text-acentoClaro"><?= e($es_nuevo ? 'NUEVO REGISTRO' : $codigo) ?></p>
+      <h2 class="mt-0.5 truncate text-xl font-semibold tracking-tight md:text-2xl"><?= e($es_nuevo ? 'Nuevo registro' : ($nombre !== '' ? $nombre : 'Registro sin nombre')) ?></h2>
       <p class="mt-1 text-[11px] text-white/40">
-        Creado el <?= e(fmt_datetime((string)$registro['creado_en'])) ?> · Última actualización <?= e(fmt_datetime((string)$registro['actualizado_en'])) ?>
+        <?php if ($es_nuevo): ?>
+          Completá los campos y guardá para crear el registro.
+        <?php else: ?>
+          Creado el <?= e(fmt_datetime((string)$registro['creado_en'])) ?> · Última actualización <?= e(fmt_datetime((string)$registro['actualizado_en'])) ?>
+        <?php endif; ?>
       </p>
     </div>
     <div class="flex shrink-0 flex-wrap items-center gap-2">
@@ -80,7 +96,7 @@ if (!$es_modal) {
         Guardar
       </button>
       <?php endif; ?>
-      <?php if ($es_admin): ?>
+      <?php if (!$es_nuevo && $es_admin): ?>
       <button type="button" class="cta-sec h-10 border-rose-500/30 px-4 py-0 text-[13px] text-rose-300 hover:border-rose-400/60 hover:bg-rose-500/10 hover:text-rose-200" onclick="eliminarRegistro(<?= $id ?>)">Eliminar</button>
       <?php endif; ?>
       <button type="button" class="icono-btn h-10 w-10" onclick="cerrarTarjeta()" aria-label="Cerrar tarjeta" title="Cerrar">
@@ -93,28 +109,22 @@ if (!$es_modal) {
   <form id="form-registro" method="post" action="/guardar_registro.php">
     <?= csrf_campo() ?>
     <input type="hidden" name="registro_id" value="<?= $id ?>">
+    <?php if ($es_nuevo): ?><input type="hidden" name="nuevo" value="1"><?php endif; ?>
     <input type="hidden" name="volver" value="<?= e($volver) ?>">
 
-    <div class="grid gap-6 px-5 py-6 md:grid-cols-[200px_1fr] md:px-6">
-      <!-- Pestañas verticales -->
-      <div class="flex flex-col gap-2">
-        <button type="button" data-tab-btn="adjudicacion" class="tab-vert activo" onclick="mostrarTab('adjudicacion')">
-          <span class="flex items-center gap-2">
-            <span class="h-1.5 w-1.5 rounded-full bg-acento"></span>
-            Adjudicación
-          </span>
+    <div class="px-5 py-6 md:px-6">
+      <!-- Pestañas horizontales centradas arriba -->
+      <div class="mb-6 flex flex-wrap items-center justify-center gap-2">
+        <button type="button" data-tab-btn="adjudicacion" class="tab-horiz activo" onclick="mostrarTab('adjudicacion')">
+          <span class="h-1.5 w-1.5 rounded-full bg-acento"></span>
+          Adjudicación
           <span class="text-[11px] text-white/40"><?= count($campos_adj) ?></span>
         </button>
-        <button type="button" data-tab-btn="contencion" class="tab-vert" onclick="mostrarTab('contencion')">
-          <span class="flex items-center gap-2">
-            <span class="h-1.5 w-1.5 rounded-full bg-acento"></span>
-            Contención
-          </span>
+        <button type="button" data-tab-btn="contencion" class="tab-horiz" onclick="mostrarTab('contencion')">
+          <span class="h-1.5 w-1.5 rounded-full bg-acento"></span>
+          Contención
           <span class="text-[11px] text-white/40"><?= count($campos_con) ?></span>
         </button>
-        <div class="ayuda mt-2 hidden text-[11px] leading-relaxed md:block">
-          Cada cambio que guardes queda registrado en el <strong class="text-white/80">Historial de eventos</strong> con tu nombre, la fecha y la hora.
-        </div>
       </div>
 
       <!-- Paneles de campos -->
@@ -129,6 +139,7 @@ if (!$es_modal) {
     </div>
   </form>
 
+  <?php if (!$es_nuevo): ?>
   <!-- Historial y comentarios -->
   <div class="grid gap-6 border-t border-white/10 bg-carbon/40 px-5 py-6 md:px-6 lg:grid-cols-2">
     <section>
@@ -140,10 +151,10 @@ if (!$es_modal) {
       <?php if (!$historial): ?>
         <p class="text-sm text-white/40">Sin eventos registrados.</p>
       <?php else: ?>
-      <ol class="max-h-[380px] space-y-2 overflow-y-auto pr-1">
+      <ol class="max-h-[380px] space-y-2 overflow-auto pr-1">
         <?php foreach (array_reverse($historial) as $h): ?>
-        <li class="rounded-md border border-white/5 bg-white/[0.025] px-3 py-2.5 text-[13px] leading-relaxed text-white/75">
-          <?= e(historial_frase($h)) ?>
+        <li class="w-max min-w-full whitespace-nowrap rounded-md border border-white/5 bg-white/[0.025] px-3 py-2.5 text-[13px] leading-relaxed text-white/75">
+          <?= historial_frase_html($h) ?>
         </li>
         <?php endforeach; ?>
       </ol>
@@ -156,20 +167,17 @@ if (!$es_modal) {
         Comentarios
         <span class="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-white/50"><?= count($comentarios) ?></span>
       </h3>
-      <div class="mb-4 max-h-[300px] space-y-3 overflow-y-auto pr-1">
-        <?php if (!$comentarios): ?>
-          <p class="text-sm text-white/40">Todavía no hay comentarios. Escribí el primero: se envía por email a todos los usuarios activos.</p>
-        <?php endif; ?>
+      <?php if ($comentarios): ?>
+      <div class="mb-4 max-h-[300px] space-y-2 overflow-auto pr-1">
         <?php foreach ($comentarios as $c): ?>
-        <article class="rounded-md border border-white/10 bg-white/[0.03] px-3.5 py-3">
-          <div class="mb-1 flex flex-wrap items-baseline justify-between gap-2">
-            <span class="text-[13px] font-semibold text-white/90"><?= e((string)$c['autor_nombre']) ?></span>
-            <span class="text-[11px] text-white/35"><?= e(fmt_datetime((string)$c['creado_en'])) ?></span>
-          </div>
-          <p class="whitespace-pre-wrap break-words text-[13px] leading-relaxed text-white/75"><?= e((string)$c['texto']) ?></p>
+        <article class="w-max min-w-full whitespace-nowrap rounded-md border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-[13px]">
+          <span class="font-semibold text-acentoClaro"><?= e((string)$c['autor_nombre']) ?></span>
+          <span class="mx-2 text-sky-300"><?= e(fmt_datetime((string)$c['creado_en'])) ?></span>
+          <span class="text-white/75"><?= e((string)$c['texto']) ?></span>
         </article>
         <?php endforeach; ?>
       </div>
+      <?php endif; ?>
       <?php if (puede_comentar($u)): ?>
       <form method="post" action="/agregar_comentario.php" class="space-y-2.5">
         <?= csrf_campo() ?>
@@ -187,10 +195,10 @@ if (!$es_modal) {
       <?php endif; ?>
     </section>
   </div>
+  <?php endif; ?>
 <?php
-if ($es_modal) {
-    echo '</div>';
-} else {
+echo '</div>';
+if (!$es_modal) {
     echo '</div></section>';
     require __DIR__ . '/../views/footer.php';
 }

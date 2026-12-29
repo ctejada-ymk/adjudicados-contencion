@@ -1,5 +1,7 @@
 <?php
-// Crea un registro vacío (POST + CSRF) y reabre la tarjeta en el panel.
+// Compatibilidad: el alta de registros ahora se hace desde la tarjeta
+// (?nuevo=1&modal=1) y el registro se crea recién al guardar. Este endpoint ya
+// no inserta filas vacías: solo redirige al panel abriendo la tarjeta nueva.
 require_once __DIR__ . '/../src/bootstrap.php';
 require_auth();
 
@@ -25,12 +27,7 @@ if (!puede_editar_algo($u)) {
     exit;
 }
 
-$res = registro_crear($pdo, $u);
-if ($res['ok']) {
-    flash_set('Registro ' . $res['codigo'] . ' creado. Completá los campos y guardá.');
-    header('Location: ' . panel_url_volver($volver, (int)$res['id']));
-    exit;
-}
-flash_set('No se pudo crear el registro: ' . $res['msg'], 'error');
-header('Location: ' . panel_url_volver($volver));
+$destino = panel_url_volver($volver);
+$destino .= (str_contains($destino, '?') ? '&' : '?') . 'nuevo=1';
+header('Location: ' . $destino);
 exit;

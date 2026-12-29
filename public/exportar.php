@@ -95,7 +95,7 @@ function sql_insert(PDO $pdo, string $tabla, array $filas): void
 }
 
 echo "-- =============================================================================\n";
-echo "-- Exportación MySQL · Adjudicación y Contención (Fiat Fadua)\n";
+echo "-- Exportación MySQL · FADUA S.A. (Registos de Adjudicados y Contención - Plan de Ahorro Salta)\n";
 echo "-- Generado: " . date('d/m/Y H:i:s') . " por " . str_replace(["\r", "\n"], ' ', (string)$u['nombre']) . "\n";
 echo "-- Registros exportados: " . count($ids) . " (según filtros aplicados en el panel)\n";
 echo "-- Tablas: campos_panel, registros, registros_campos, historial_eventos, comentarios\n";

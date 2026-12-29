@@ -1,18 +1,30 @@
-# Adjudicación y Contención · Fiat Fadua
+# FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta
 
-Sistema de registro y seguimiento de casos de **Adjudicación** (campos 1–23) y **Contención** (campos 24–59) para Fiat Fadua. PHP puro (sin framework ni build) + MySQL/MariaDB, pensado para Hostinger y publicado en `https://pdaadjcon.fadua.ar/`.
+Sistema de registro y seguimiento de casos de **Adjudicación** (campos 1–23) y **Contención** (campos 24–59) para FADUA S.A. PHP puro (sin framework ni build) + MySQL/MariaDB, pensado para Hostinger y publicado en `https://pdaadjcon.fadua.ar/`.
 
 ## Funcionalidades
 
 - **Panel** en `/panel.php` con dos vistas: **Tabla** (por defecto) y **Calendario** (`?vista=calendario`).
-- **Tarjeta** de cada registro en modal (`/registro.php?id=N&modal=1`) con dos pestañas verticales (**Adjudicación** y **Contención**), historial de eventos y comentarios.
+- **Tarjeta** de cada registro en modal (`/registro.php?id=N&modal=1`) con pestañas horizontales centradas arriba (**Adjudicación/Contención**), historial de eventos y comentarios.
 - **Roles**: Administrador, Editor de Adjudicación, Editor de Contención, Editor Global y Espectador.
-- **Historial de eventos** por registro: cada cambio de campo se registra con usuario, fecha/hora y valores anterior/nuevo.
+- **Historial de eventos** por registro: cada cambio de campo se registra con usuario, fecha/hora y valores anterior/nuevo; las variables se destacan en colores contrastantes.
 - **Comentarios** en un único hilo por registro: cada comentario nuevo envía email a **todos los usuarios activos**.
-- **Filtros** (búsqueda general, rango de fecha de registro, filtros por campo de lista), filtros guardados, **columnas configurables** (visibles, orden, fijadas), **exportación CSV** y **exportación MySQL** (solo Administrador).
+- **Filtros** (búsqueda general, rango de fecha de registro, filtros por campo de lista), filtros guardados, cajón de filtros ampliado con distribución en 2 columnas (`sm:grid-cols-2`).
+- **Columnas configurables**: cada columna tiene botones para ordenar (▲ ▼) y fijar a la izquierda (◄) o derecha (►); cajón simplificado a solo checkbox + ▲▼ mover.
+- **Exportación CSV** y **exportación MySQL** (solo Administrador).
 - **Administración**: usuarios (aprobar, rechazar, crear, editar, eliminar), campos del panel (renombrar, reordenar, agregar y eliminar campos nuevos) y **Correo · diagnóstico** (SMTP cifrado en base, prueba de envío, últimos 30 correos, reintento de pendientes).
 - **Cuentas**: registro público con confirmación de email + aprobación del Administrador; recuperación de contraseña con enlace único; edición del perfil.
 - **Novedades**: `/novedades.php` muestra `NOVEDADES.md` renderizado.
+
+## Cambios de la versión 1.0.1
+
+1. **Panel**: cada columna tiene botones de orden (▲ ▼) y fijación (◄ ►); toolbar reordenado a `Exportar CSV | Exportar MySQL | Columnas | Nuevo registro`.
+2. **Columnas drawer**: simplificado a solo checkbox + ▲▼ mover; removed "Fijar" checkbox; pinning lives in header buttons.
+3. **Administración de campos**: removed both descriptive texts; ID and calculated dates (45/60/65 días) blocked from editing; ID auto-generates randomly per record; dates computed `fecha_envio_30 → +15 → fecha_comunicacion_45 → +15 → fecha_60 → +15 → fecha_comunicacion_65`.
+4. **Popup card**: horizontal centered tabs (Adjudicación/Contención); single-row history/comments with highlighted contrasting colors; removed empty-comments and help texts; backdrop click close disabled.
+5. **Globales**: "Adjudicación y Contención" → "FADUA S.A."; "Fiat Fadua" → "Registos de Adjudicados y Contención - Plan de Ahorro Salta" (exact user text kept, "Registos").
+6. **Nuevo registro**: opens popup without creating DB row; only creates on save; closing without save doesn't persist.
+7. **Filtros drawer**: widened horizontally (`drawer-ancha` with `min(780px,100vw)`); fields displayed in 2 columns (`sm:grid-cols-2`).
 
 ## Requisitos
 

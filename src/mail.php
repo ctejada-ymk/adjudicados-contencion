@@ -14,7 +14,7 @@ function mail_config(): array
     $base = is_array($cfg['mail'] ?? null) ? $cfg['mail'] : [];
     $base += [
         'from'                 => 'no-responder@pdaadjcon.fadua.ar',
-        'from_name'            => 'Adjudicación y Contención · Fiat Fadua',
+        'from_name'            => 'FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta',
         'transport'            => '',
         'dominios_bloqueados'  => ['ejemplo.com', 'example.com', 'example.org', 'example.net'],
     ];
@@ -272,7 +272,7 @@ function enviar_correo_registrado(PDO $pdo, int $correo_id, ?string $transporte 
 
     $mc = mail_config();
     $from = (string)($mc['from'] ?? 'no-responder@localhost');
-    $fromName = (string)($mc['from_name'] ?? 'Adjudicación y Contención');
+    $fromName = (string)($mc['from_name'] ?? 'FADUA S.A.');
     $dominio = mail_dominio($from);
 
     $message_id = (string)($correo['message_id'] ?? '');
@@ -417,14 +417,14 @@ function correo_plantilla(string $titulo, string $contenido_html, string $pie = 
     $html .= '<body style="margin:0;padding:0;background:#09090B;color:#ffffff;font-family:Arial,Helvetica,sans-serif;">';
     $html .= '<div style="max-width:620px;margin:0 auto;padding:28px 24px;">';
     $html .= '<div style="border-bottom:2px solid #EF4444;padding-bottom:12px;margin-bottom:22px;">'
-           . '<span style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#F87171;font-weight:bold;">Adjudicación y Contención</span>'
-           . '<span style="font-size:12px;color:#9CA3AF;"> · Fiat Fadua</span></div>';
+           . '<span style="font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#F87171;font-weight:bold;">FADUA S.A.</span>'
+           . '<span style="font-size:12px;color:#9CA3AF;"> · Registos de Adjudicados y Contención - Plan de Ahorro Salta</span></div>';
     $html .= '<h1 style="font-size:20px;line-height:1.3;margin:0 0 18px;color:#ffffff;">' . e($titulo) . '</h1>';
     $html .= '<div style="font-size:15px;line-height:1.6;color:#E5E7EB;">' . $contenido_html . '</div>';
     if ($pie !== '') {
         $html .= '<p style="margin-top:24px;font-size:12px;line-height:1.5;color:#9CA3AF;">' . $pie . '</p>';
     }
-    $html .= '<p style="margin-top:28px;padding-top:14px;border-top:1px solid #27272A;font-size:11px;color:#71717A;">Sistema de Adjudicación y Contención · Fiat Fadua';
+    $html .= '<p style="margin-top:28px;padding-top:14px;border-top:1px solid #27272A;font-size:11px;color:#71717A;">FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta';
     if ($base !== '') {
         $html .= ' · <a href="' . e($base) . '" style="color:#F87171;">' . e($base) . '</a>';
     }

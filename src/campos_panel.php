@@ -41,6 +41,15 @@ const CAMPOS_PANEL_CLAVES_RESERVADAS = [
     'fecha_llamada', 'plan_ejecutado', 'observaciones_58', 'restriccion_fecha',
 ];
 
+// Campos que no se pueden editar manualmente (ni renombrar): se generan o
+// calculan automáticamente en el servidor.
+const CAMPOS_PANEL_BLOQUEADOS = [
+    'id_registro',            // ID aleatorio único
+    'fecha_comunicacion_45',  // fecha_envio_30 + 15 días
+    'fecha_60',               // fecha_comunicacion_45 + 15 días
+    'fecha_comunicacion_65',  // fecha_60 + 15 días
+];
+
 // Largo máximo de las columnas VARCHAR de `registros` (TEXT = 5000).
 const REGISTROS_LARGOS_COLUMNAS = [
     'tipo' => 30, 'id_registro' => 60, 'asesor' => 120, 'ofe' => 40, 'grupo' => 30, 'orden' => 30,
@@ -102,6 +111,12 @@ function campos_panel_etiquetas_duplicadas(array $campos): array
         $conteo[$et] = ($conteo[$et] ?? 0) + 1;
     }
     return array_filter($conteo, fn($n) => $n > 1);
+}
+
+/** true si el campo se completa automáticamente (no editable a mano). */
+function campo_panel_bloqueado(array $campo): bool
+{
+    return in_array((string)($campo['clave'] ?? ''), CAMPOS_PANEL_BLOQUEADOS, true);
 }
 
 /** Etiqueta para el historial: si está repetida agrega el número original del campo. */
@@ -226,6 +241,10 @@ function campo_panel_guardar(PDO $pdo, array $in, int $edit_id = 0): array
             $campo = $st->fetch();
             if (!$campo) return ['ok' => false, 'msg' => 'Campo no encontrado.', 'id' => 0];
 
+            if (campo_panel_bloqueado($campo)) {
+                return ['ok' => false, 'msg' => 'Este campo es automático y no se puede editar.', 'id' => 0];
+            }
+
             if ($campo['protegido']) {
                 // Los campos del sistema solo aceptan cambio de etiqueta (y orden desde las flechas).
                 $pdo->prepare("UPDATE campos_panel SET etiqueta = ? WHERE id = ?")->execute([$etiqueta, $edit_id]);
@@ -342,7 +361,7 @@ function campo_panel_eliminar(PDO $pdo, int $campo_id, int $usuario_id): array
         $pdo->prepare("DELETE FROM campos_panel WHERE id = ?")->execute([$campo_id]);
 
         // La clave no debe quedar en las columnas guardadas/fijas de cada usuario.
-        foreach (['columnas_panel', 'columnas_fijas'] as $pref_clave) {
+        foreach (['columnas_panel', 'columnas_fijas', 'columnas_fijas_derecha'] as $pref_clave) {
             $prefs = $pdo->prepare("SELECT id, valor FROM preferencias_usuario WHERE clave = ? AND JSON_VALID(valor)");
             $prefs->execute([$pref_clave]);
             foreach ($prefs->fetchAll() as $pref) {
