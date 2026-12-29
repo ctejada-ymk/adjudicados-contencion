@@ -1,0 +1,99 @@
+# DECISIONES — Adjudicación y Contención
+
+Registro de las decisiones técnicas y de producto tomadas para este sistema, con su motivo.
+
+## 1. Stack: PHP puro + PDO + Tailwind CDN
+
+- **Decisión**: PHP 8.3+ sin framework, sin Composer y sin build; Tailwind CSS por CDN; Inter desde Google Fonts; estilos del tema en `views/header.php` (paleta carbón `#09090B` / grafito `#111113`, acento rojo `#EF4444`).
+- **Motivo**: el hosting es Hostinger compartido; no hay que mantener dependencias ni procesos de build, y se replica la arquitectura ya probada de *Ticketera Talo* cambiando el acento violeta por rojo.
+- **Código compartido** en `src/` (fuera del document root); document root en `public/`.
+
+## 2. Base de datos: una tabla `registros` con las 59 columnas reales + catálogo en `campos_panel`
+
+- **Decisión**: los 59 campos del sistema son columnas físicas de `registros` (con su tipo: `VARCHAR`, `DATE`, `TEXT`). El catálogo `campos_panel` describe etiqueta, tipo, opciones, grupo, número original, orden y a qué columna mapea (`columna`). Los campos nuevos que cree el Administrador no usan `ALTER TABLE`: se guardan en `registros_campos` (`registro_id`, `campo_id`, `valor`).
+- **Motivo**: los 59 campos son fijos y consultados intensivamente (filtros, tabla, exportaciones); tenerlos como columnas reales simplifica SQL y reportes. Los campos nuevos son un anexo escalable sin riesgo de romper el esquema.
+- **Consecuencia**: `REGISTROS_LARGOS_COLUMNAS` replica los largos de columna para validar antes de guardar; el catálogo del seed y las columnas del esquema deben mantenerse sincronizados.
+
+### 2.1 Etiquetas y opciones del catálogo
+
+- Se respetan **exactamente** los textos originales, incluidos errores de tipeo y duplicados: `Coodeudor` (no "Codeudor"), `Fecha de envió` (con tilde), `Estado de cupón pos pedido` (por "post"), `Observaciones` repetido en los campos 19, 27, 31, 36, 48, 53 y 58, `Campaña…`, etc.
+- `Restricción` (campo 59) es un campo de tipo **fecha** (`restriccion_fecha`).
+- `Tipo de cliente` (campo 52) es columna `tipo_cliente`.
+- Las opciones se guardan una por línea en `campos_panel.opciones`; las singularidades se conservan: `OFE` = Noelia, Daiana, Ariana; campo 30 (Forma a los 30 días) y 40 (Forma a los 65 días) usan `Otros`; campos 26 y 29 usan `Otro`.
+- **Etiquetas duplicadas en el historial**: `campo_panel_etiqueta_historial()` agrega el número original al final (`Observaciones (N.º 48)`); en la tarjeta, `campo_panel_badge_numero()` muestra el badge `N.º 48` junto a la etiqueta.
+- **Orden**: `orden` 10, 20, 30… dentro de cada grupo; los campos nuevos arrancan en `MAX(orden)+10`. `campos_panel_listar()` ordena Adjudicación primero y luego Contención.
+
+## 3. Roles y permisos
+
+- Roles exactos: `administrador`, `editor_adjudicacion`, `editor_contencion`, `editor_global`, `espectador`.
+- Los permisos por grupo se resuelven en `src/permisos.php` (`puede_editar_grupo`, `puede_editar_campo`). El formulario de la tarjeta renderiza en solo lectura los grupos no editables, y **el servidor vuelve a filtrar**: `registro_guardar_cambios()` recorre solo los campos que el usuario puede editar e ignora cualquier otro valor recibido (evita escalada por POST manual).
+- Cualquier usuario activo puede comentar (`puede_comentar`). Crear registros requiere al menos un grupo editable.
+- Sólo el Administrador: eliminar registros, exportar MySQL, administrar usuarios, campos y correo.
+- Al cambiar el rol o estado de un usuario, el cambio se aplica en su próxima petición porque `current_user()` refresca la sesión contra la base una vez por request (y cierra la sesión si la cuenta dejó de estar `activa` o fue eliminada).
+
+## 4. Tarjeta modal autocontenida
+
+- **Decisión**: `public/registro.php` devuelve sólo el fragmento HTML de la tarjeta cuando recibe `?modal=1` (más `volver`), y la página completa si se abre directo. El modal vive en `panel.php`, que carga el fragmento por `fetch` e inyecta el HTML.
+- **Motivo**: mismo patrón que *Ticketera Talo* (`pedido.php`), permite abrir la tarjeta sin perder filtros, vista ni scroll de la tabla.
+- **Navegación sin JS complejo**: guardar y comentar son POST normales que redirigen a `/panel.php?<volver>&abrir=ID`; el panel lee `abrir` y reabre la tarjeta. Eliminar usa `fetch` con respuesta JSON.
+- **JS de la tarjeta**: como `innerHTML` no ejecuta `<script>`, los botones de la tarjeta llaman a funciones globales (`mostrarTab`, `cerrarTarjeta`, `eliminarRegistro`) definidas en `panel.php`; en la página completa se define un bloque equivalente al final de `registro.php`.
+
+## 5. Historial de eventos
+
+- **Decisión**: un evento por cada campo que realmente cambia, más un evento `creacion` al dar de alta el registro vacío. Los valores se guardan **ya formateados** para mostrar (`valor_anterior`, `valor_nuevo`), vacíos como `(vacío)`, fechas `dd/mm/aaaa`; la etiqueta se guarda desambiguada y el nombre del usuario es una instantánea.
+- **Frase**: `historial_frase()` arma `"<Nombre> ha cambiado el '<etiqueta>' de '<anterior>' a '<nuevo>' el DD/MM/YY a hs HH:MM Hs."` (la fecha la produce `evento_fecha_larga()`).
+- **Motivo**: el historial es de lectura y no se debe recalcular si el catálogo cambia después; guardar el texto formateado garantiza que se lea igual años más tarde.
+
+## 6. Comentarios y email
+
+- **Decisión**: un solo hilo por registro (lista cronológica, sin respuestas anidadas). Cada comentario nuevo encola un email a **todos los usuarios activos** (`estado_cuenta = 'activa'`), uno por destinatario, sin Cc, deduplicados case-insensitive, con asunto fijo `[REG-000001] Nuevo comentario`.
+- **Hilo**: `mail_registrar()` genera un `Message-ID` propio por correo; `enviar_correo_registrado()` agrega `In-Reply-To` y `References` con los `Message-ID` anteriores del mismo registro (más el asunto con el código), de modo que los clientes agrupen la conversación.
+- **Anti-duplicado**: se ignora un comentario idéntico (mismo registro, autor y texto) dentro de 15 segundos (doble clic / reenvío).
+- **Envío diferido**: los correos se registran en `correos` y se envían al terminar la respuesta (`register_shutdown_function`, `fastcgi_finish_request` si existe). Si falla el envío, quedan pendientes para el cron `bin/reintentar_correos.php` (hasta 10 intentos).
+- Detalle completo en [NOTIFICACIONES.md](NOTIFICACIONES.md).
+
+## 7. Seguridad
+
+- **Contraseñas**: `password_hash()` con bcrypt (los hashes del seed son `$2y$12$…`); verificación con `password_verify()` y rehash automático si cambia el costo por defecto.
+- **Bloqueo de login**: 5 intentos fallidos → bloqueo 15 minutos (`intentos_fallidos`, `bloqueado_hasta`).
+- **Tokens**: se guarda sólo el hash SHA-256 en `tokens_usuario`, con tipo (`confirmacion` / `recuperacion`), vencimiento y `usado_en` para un solo uso.
+- **CSRF**: token de sesión (`csrf_token`/`csrf_campo`/`csrf_valido`) validado en todos los POST.
+- **XSS**: todas las salidas pasan por `e()`; el Markdown de Novedades escapa antes de aplicar formato y sólo permite enlaces `http(s)://`.
+- **SQL**: PDO con sentencias preparadas y `EMULATE_PREPARES = false`; los nombres de columna se validan con regex antes de interpolarlos.
+- **Secretos**: sólo en `config/config.local.php` (gitignored). La contraseña SMTP se guarda cifrada con AES-256-GCM (`v1:` + base64(nonce 12 + tag 16 + cipher)); la clave es `app.secret_key`.
+- **`.htaccess`**: el host debe ser `pdaadjcon.fadua.ar` (o `localhost`/`127.0.0.1` en desarrollo); cualquier otro host recibe 403. Fuerza HTTPS. Bloquea carpetas internas en el plan B (document root en la raíz del repo).
+- **Sesión**: cookie `HttpOnly`, `SameSite=Lax`, `secure` si hay HTTPS.
+
+## 8. Correo: configuración en base y respaldo local
+
+- **Decisión**: la configuración activa (remitente, nombre, transporte y SMTP) se administra desde `/administracion/correo.php` y se lee de `configuracion_sistema` en cada envío; si no hay nada en la base, se usa `config.local.php → mail` como respaldo.
+- **Transporte**: `smtp` (sockets crudos con `AUTH LOGIN`, `ssl://` o STARTTLS), `mail` (función del hosting) o automático (intenta SMTP y cae a `mail()`).
+- **Dominios bloqueados**: `email_envio_valido()` descarta direcciones de dominios de ejemplo (`ejemplo.com`, `example.com`, etc.) para evitar rebotes en pruebas.
+- **Sin Cc**: cada destinatario recibe su propio mensaje; se elimina el riesgo de exponer direcciones entre usuarios.
+
+## 9. Preferencias por usuario
+
+- **Decisión**: `preferencias_usuario` guarda JSON por usuario y clave: `columnas_panel` (lista ordenada de claves visibles), `columnas_fijas` (claves fijadas) y `filtros_guardados` (lista de `{nombre, query}`).
+- Las columnas se ordenan: primero las fijadas (en el orden guardado) y luego el resto. Si no hay preferencia, se usan 12 columnas clave por defecto. Al crear un campo nuevo, se agrega a las preferencias existentes; al eliminarlo, se quita.
+- Los filtros guardados guardan la query string saneada (sin `vista`, `mes`, `abrir`), por lo que se pueden aplicar en tabla o calendario.
+
+## 10. Exportaciones
+
+- **CSV**: `;` como separador, comillas `"`, BOM UTF-8, fechas `dd/mm/aaaa`; encabezados con las etiquetas del catálogo (desambiguadas con `(N.º X)` si están repetidas) y con código/creado/actualizado. Respeta filtros activos. Disponible para todos los usuarios autenticados.
+- **MySQL**: sólo Administrador; volcado de `campos_panel`, `registros` (filtrados), `registros_campos`, `historial_eventos` y `comentarios`, con estructura (`SHOW CREATE TABLE`) y `INSERT`s. **No** exporta `usuarios`, `tokens_usuario`, `preferencias_usuario` ni `configuracion_sistema` para no filtrar hashes de contraseñas ni la clave SMTP cifrada.
+
+## 11. Campos nuevos y eliminación con respaldo
+
+- Los campos nuevos (`protegido = 0`, `columna = NULL`) admiten todos los tipos y grupo; su `clave` se genera con `slug_clave()` (sin acentos, minúsculas, `_`) y se reservan claves internas.
+- Al eliminar un campo nuevo, se copia su definición y todos sus valores a `campos_panel_respaldos` (`datos_json`, `valores_json`, `borrado_por`) y luego se borra; `registros_campos` se limpia por `ON DELETE CASCADE`. La clave se quita de las preferencias de columnas de todos los usuarios.
+- Los 59 campos del sistema no se pueden eliminar ni cambiar de tipo; sólo renombrar y reordenar.
+
+## 12. URLs y `.htaccess`
+
+- Los enlaces internos usan `.php` (`/panel.php`, `/registro.php`, `/administracion/...`) para que todo funcione con el servidor embebido de PHP, que ignora `.htaccess`.
+- En Apache, `public/.htaccess` agrega URLs limpias opcionales (`/panel`, `/ingresar`, `/login`, `/salir`, `/novedades`) y el `RewriteRule` de la raíz es un plan B para cuando el document root no se puede mover a `public/`.
+- El `.htaccess` raíz redirige todo a `public/` y bloquea `src`, `config`, `database`, `views`, `bin`, `storage`.
+
+## 13. Cuentas iniciales
+
+- El seed crea un Administrador (`ctejada@yuhmak.com`) y un Espectador (`ctejada@fadua.ar`) con contraseñas conocidas porque el repositorio es público. La documentación y el propio seed insisten en cambiarlas inmediatamente tras el despliegue.

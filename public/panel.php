@@ -1,0 +1,648 @@
+<?php
+require_once __DIR__ . '/../src/bootstrap.php';
+require_auth();
+
+$u = current_user();
+$titulo = 'Panel';
+$es_panel = true;
+
+$campos = campos_panel_listar($pdo, true);
+$por_clave = [];
+foreach ($campos as $c) $por_clave[(string)$c['clave']] = $c;
+
+$vista = (($_GET['vista'] ?? '') === 'calendario') ? 'calendario' : 'tabla';
+$filtros = panel_filtros_leer($_GET, $campos);
+$filtros_qs = panel_filtros_query($filtros);
+
+if (empty($_SESSION['csrf'])) $_SESSION['csrf'] = bin2hex(random_bytes(32));
+
+// ---------------------------------------------------------------------------
+// POST: columnas visibles / fijas y filtros guardados
+// ---------------------------------------------------------------------------
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!csrf_valido()) {
+        flash_set('Sesión inválida. Recargá la página.', 'error');
+        header('Location: /panel.php');
+        exit;
+    }
+    $accion = (string)($_POST['accion'] ?? '');
+    $volver_qs = panel_query_sanitizar((string)($_POST['volver_qs'] ?? ''));
+    parse_str($volver_qs, $volver_arr);
+    $vista_post = (($volver_arr['vista'] ?? '') === 'calendario') ? 'calendario' : 'tabla';
+    $query_redirect = $volver_qs;
+
+    if ($accion === 'guardar_columnas') {
+        $validas = array_map(fn($c) => (string)$c['clave'], $campos);
+        $sel = array_values(array_intersect(array_map('strval', (array)($_POST['columnas'] ?? [])), $validas));
+        $fij = array_values(array_intersect(array_map('strval', (array)($_POST['fijas'] ?? [])), $sel));
+        set_pref($pdo, (int)$u['id'], 'columnas_panel', json_encode($sel, JSON_UNESCAPED_UNICODE));
+        set_pref($pdo, (int)$u['id'], 'columnas_fijas', json_encode($fij, JSON_UNESCAPED_UNICODE));
+        flash_set('Columnas guardadas.');
+    } elseif ($accion === 'guardar_filtro') {
+        $nombre = trim((string)($_POST['nombre'] ?? ''));
+        $qs = panel_query_sanitizar((string)($_POST['filtro_qs'] ?? ''));
+        parse_str($qs, $arr);
+        unset($arr['vista'], $arr['cal_campo'], $arr['mes']);
+        $f = panel_filtros_leer($arr, $campos);
+        if ($nombre === '' || mb_strlen($nombre) > 60) {
+            flash_set('Poné un nombre al filtro (máximo 60 caracteres).', 'error');
+        } elseif (!panel_filtros_activos($f)) {
+            flash_set('Activá al menos un filtro antes de guardarlo.', 'error');
+        } else {
+            $guardados = json_decode((string)(get_pref($pdo, (int)$u['id'], 'filtros_guardados') ?? ''), true);
+            if (!is_array($guardados)) $guardados = [];
+            $query_nueva = http_build_query(panel_filtros_query($f));
+            $encontrado = false;
+            foreach ($guardados as &$g) {
+                if (mb_strtolower((string)($g['nombre'] ?? '')) === mb_strtolower($nombre)) {
+                    $g = ['nombre' => $nombre, 'query' => $query_nueva];
+                    $encontrado = true;
+                    break;
+                }
+            }
+            unset($g);
+            if (!$encontrado) $guardados[] = ['nombre' => $nombre, 'query' => $query_nueva];
+            set_pref($pdo, (int)$u['id'], 'filtros_guardados', json_encode(array_values($guardados), JSON_UNESCAPED_UNICODE));
+            flash_set('Filtro guardado.');
+        }
+    } elseif ($accion === 'eliminar_filtro') {
+        $idx = (int)($_POST['indice'] ?? -1);
+        $guardados = json_decode((string)(get_pref($pdo, (int)$u['id'], 'filtros_guardados') ?? ''), true);
+        if (is_array($guardados) && isset($guardados[$idx])) {
+            array_splice($guardados, $idx, 1);
+            set_pref($pdo, (int)$u['id'], 'filtros_guardados', json_encode(array_values($guardados), JSON_UNESCAPED_UNICODE));
+            flash_set('Filtro eliminado.');
+        }
+    }
+
+    $destino = '/panel.php' . ($query_redirect !== '' ? '?' . $query_redirect : '');
+    header('Location: ' . $destino);
+    exit;
+}
+
+// ---------------------------------------------------------------------------
+// Datos para la vista
+// ---------------------------------------------------------------------------
+$columnas_activas = panel_columnas_activas($pdo, (int)$u['id'], $campos);
+$columnas_fijas = panel_columnas_fijas($pdo, (int)$u['id']);
+$cols_tabla = [];
+foreach ($columnas_fijas as $cl) {
+    if (in_array($cl, $columnas_activas, true) && isset($por_clave[$cl])) $cols_tabla[] = $por_clave[$cl];
+}
+foreach ($columnas_activas as $cl) {
+    if (!in_array($cl, $columnas_fijas, true) && isset($por_clave[$cl])) $cols_tabla[] = $por_clave[$cl];
+}
+
+$filtros_guardados = json_decode((string)(get_pref($pdo, (int)$u['id'], 'filtros_guardados') ?? ''), true);
+if (!is_array($filtros_guardados)) $filtros_guardados = [];
+
+$registros = [];
+$eventos_cal = [];
+$cal_campo = 'fecha_registro';
+$mes = date('Y-m');
+$campos_fecha = panel_campos_fecha($campos);
+$campos_lista = panel_campos_lista($campos);
+
+if ($vista === 'tabla') {
+    $registros = panel_registros_listar($pdo, $campos, $filtros);
+} else {
+    $claves_fecha = array_map(fn($c) => (string)$c['clave'], $campos_fecha);
+    $cal_get = (string)($_GET['cal_campo'] ?? 'fecha_registro');
+    if (in_array($cal_get, $claves_fecha, true)) $cal_campo = $cal_get;
+    elseif ($claves_fecha) $cal_campo = $claves_fecha[0];
+    $mes_get = (string)($_GET['mes'] ?? '');
+    if (!preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $mes_get)) $mes_get = date('Y-m');
+    $mes = $mes_get;
+    $ts_mes = strtotime($mes . '-01');
+    $primer_dow = (int)date('N', $ts_mes);
+    $fin_mes = date('Y-m-t', $ts_mes);
+    $ultimo_dow = (int)date('N', strtotime($fin_mes));
+    $cal_desde = date('Y-m-d', strtotime($mes . '-01 -' . ($primer_dow - 1) . ' days'));
+    $cal_hasta = date('Y-m-d', strtotime($fin_mes . ' +' . (7 - $ultimo_dow) . ' days'));
+    $eventos_cal = panel_calendario_eventos($pdo, $campos, $filtros, $cal_campo, $cal_desde, $cal_hasta);
+}
+
+$total_registros = ($vista === 'tabla') ? count($registros) : panel_registros_contar($pdo, $campos, $filtros);
+$valores_nuevos = [];
+if ($vista === 'tabla' && $registros) {
+    $valores_nuevos = registros_campos_cargar($pdo, array_map(fn($r) => (int)$r['id'], $registros));
+}
+
+/** Query actual del panel (sin abrir). */
+$query_base = array_merge(['vista' => $vista === 'calendario' ? 'calendario' : ''], $filtros_qs);
+if ($vista === 'calendario') { $query_base['cal_campo'] = $cal_campo; $query_base['mes'] = $mes; }
+$query_base = array_filter($query_base, fn($v) => $v !== '' && $v !== null);
+$volver_qs = http_build_query($query_base);
+
+$hoy = date('Y-m-d');
+$meses_es = ['01' => 'Enero', '02' => 'Febrero', '03' => 'Marzo', '04' => 'Abril', '05' => 'Mayo', '06' => 'Junio',
+    '07' => 'Julio', '08' => 'Agosto', '09' => 'Septiembre', '10' => 'Octubre', '11' => 'Noviembre', '12' => 'Diciembre'];
+
+require __DIR__ . '/../views/header.php';
+?>
+<div class="relative flex min-h-0 flex-1 flex-col">
+  <!-- Barra superior del panel -->
+  <div class="shrink-0 border-b border-white/5 bg-carbon/40 px-6 py-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <a href="/panel.php?<?= e(http_build_query(array_merge($filtros_qs, ['vista' => 'tabla']))) ?>" class="vista-btn<?= $vista === 'tabla' ? ' vista-activa' : '' ?>">Tabla</a>
+        <a href="/panel.php?<?= e(http_build_query(array_merge($filtros_qs, ['vista' => 'calendario', 'cal_campo' => $cal_campo, 'mes' => $mes]))) ?>" class="vista-btn<?= $vista === 'calendario' ? ' vista-activa' : '' ?>">Calendario</a>
+        <span class="ml-2 text-xs text-white/45"><?= (int)$total_registros ?> registro<?= $total_registros === 1 ? '' : 's' ?></span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <?php if ($vista === 'tabla'): ?>
+        <button id="btn-columnas" type="button" class="cta-sec h-10 px-4 text-[13px]">
+          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+          Columnas
+        </button>
+        <?php endif; ?>
+        <a href="/exportar.php?<?= e(http_build_query(array_merge(['tipo' => 'csv'], $filtros_qs))) ?>" class="cta-sec h-10 px-4 text-[13px]">Exportar CSV</a>
+        <?php if (es_admin($u)): ?>
+        <a href="/exportar.php?<?= e(http_build_query(array_merge(['tipo' => 'sql'], $filtros_qs))) ?>" class="cta-sec h-10 px-4 text-[13px]">Exportar MySQL</a>
+        <?php endif; ?>
+        <form method="post" action="/crear_registro.php">
+          <?= csrf_campo() ?>
+          <input type="hidden" name="volver" value="<?= e($volver_qs) ?>">
+          <button type="submit" class="cta h-10 px-4 text-[13px]">
+            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            Nuevo registro
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <?php if ($filtros_guardados || panel_filtros_activos($filtros)): ?>
+    <div class="mt-3 flex flex-wrap items-center gap-2">
+      <?php if (panel_filtros_activos($filtros)): ?>
+        <span class="rounded-full border border-acento/40 bg-acento/10 px-3 py-1 text-xs text-acentoClaro">Filtros activos</span>
+        <a href="/panel.php?vista=<?= e($vista) ?>" class="text-xs text-white/55 underline-offset-2 hover:text-white hover:underline">Limpiar filtros</a>
+      <?php endif; ?>
+      <?php foreach ($filtros_guardados as $idx => $g): ?>
+        <span class="inline-flex items-center overflow-hidden rounded-full border border-white/15 bg-white/[0.04] text-xs">
+          <a href="/panel.php?<?= e((string)$g['query']) ?>" class="px-3 py-1 text-white/80 transition hover:bg-acento/10 hover:text-acento"><?= e((string)$g['nombre']) ?></a>
+          <form method="post" action="/panel.php" class="inline-flex">
+            <?= csrf_campo() ?>
+            <input type="hidden" name="accion" value="eliminar_filtro">
+            <input type="hidden" name="indice" value="<?= (int)$idx ?>">
+            <input type="hidden" name="volver_qs" value="<?= e($volver_qs) ?>">
+            <button type="submit" class="px-2 py-1 text-white/40 transition hover:bg-rose-500/20 hover:text-rose-300" title="Eliminar filtro guardado" aria-label="Eliminar filtro guardado">&times;</button>
+          </form>
+        </span>
+      <?php endforeach; ?>
+    </div>
+    <?php endif; ?>
+  </div>
+
+  <?php if ($vista === 'tabla'): ?>
+  <!-- TABLA -->
+  <div class="min-h-0 flex-1 overflow-auto px-4 pb-10 pt-4 md:px-6">
+    <?php if (!$cols_tabla): ?>
+      <div class="glass p-8 text-center text-sm text-white/60">No hay columnas visibles. Abrí <strong>Columnas</strong> y elegí al menos una.</div>
+    <?php else: ?>
+    <div class="glass overflow-hidden">
+      <div class="overflow-auto">
+        <table id="tabla-panel" class="w-full border-collapse text-left text-[13px]">
+          <thead class="sticky top-0 z-10 bg-grafito/95 backdrop-blur">
+            <tr>
+              <?php foreach ($cols_tabla as $c): $cl = (string)$c['clave']; $es_fija = in_array($cl, $columnas_fijas, true); ?>
+              <th data-sort="<?= e($cl) ?>" class="<?= $es_fija ? 'sticky left-0 z-20 bg-grafito ' : '' ?>cursor-pointer select-none whitespace-nowrap border-b border-white/10 px-4 py-3 font-semibold text-white/80 transition hover:text-acento" title="Clic para ordenar">
+                <span class="inline-flex items-center gap-1.5">
+                  <?php if ($es_fija): ?><svg viewBox="0 0 24 24" class="h-3 w-3 text-acento" fill="currentColor"><path d="M12 2l2.4 6.9L21 9.3l-5.3 4.6L17.3 21 12 17.2 6.7 21l1.6-7.1L3 9.3l6.6-.4z"/></svg><?php endif; ?>
+                  <?= e((string)$c['etiqueta']) ?>
+                  <span class="sort-ind text-[10px] text-white/30">↕</span>
+                </span>
+              </th>
+              <?php endforeach; ?>
+              <th class="whitespace-nowrap border-b border-white/10 px-4 py-3 text-right font-semibold text-white/50">Abrir</th>
+            </tr>
+            <tr class="bg-grafito/80">
+              <?php foreach ($cols_tabla as $c): ?>
+              <th class="<?= in_array((string)$c['clave'], $columnas_fijas, true) ? 'sticky left-0 z-20 bg-grafito ' : '' ?>border-b border-white/10 px-2 py-1.5">
+                <input type="search" data-buscar-col="<?= e((string)$c['clave']) ?>" placeholder="Buscar…" class="w-full min-w-[110px] rounded border border-white/10 bg-carbon/70 px-2 py-1 text-[12px] font-normal text-white outline-none placeholder:text-white/25 focus:border-acento/70" aria-label="Buscar en <?= e((string)$c['etiqueta']) ?>">
+              </th>
+              <?php endforeach; ?>
+              <th class="border-b border-white/10"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <?php if (!$registros): ?>
+              <tr><td colspan="<?= count($cols_tabla) + 1 ?>" class="px-4 py-10 text-center text-sm text-white/50">No hay registros para mostrar.</td></tr>
+            <?php endif; ?>
+            <?php foreach ($registros as $r):
+              $rid = (int)$r['id'];
+              $vn = $valores_nuevos[$rid] ?? [];
+            ?>
+            <tr data-id="<?= $rid ?>" class="cursor-pointer border-b border-white/5 transition hover:bg-acento/[0.06]">
+              <?php foreach ($cols_tabla as $c):
+                $cl = (string)$c['clave'];
+                $texto = campo_panel_valor($c, $r, $vn);
+                $es_fija = in_array($cl, $columnas_fijas, true);
+              ?>
+              <td data-col="<?= e($cl) ?>" class="<?= $es_fija ? 'sticky left-0 z-[5] bg-grafito ' : '' ?>max-w-[340px] truncate px-4 py-3 <?= $texto === '—' ? 'text-white/30' : 'text-white/85' ?>" title="<?= e($texto) ?>"><?= e($texto) ?></td>
+              <?php endforeach; ?>
+              <td class="whitespace-nowrap px-4 py-3 text-right">
+                <button type="button" class="mini-btn" data-abrir="<?= $rid ?>">Abrir</button>
+              </td>
+            </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <p id="tabla-vacia" class="mt-3 hidden text-center text-xs text-white/40">Ningún registro coincide con la búsqueda por columna.</p>
+    <?php endif; ?>
+  </div>
+
+  <?php else: ?>
+  <!-- CALENDARIO -->
+  <div class="min-h-0 flex-1 overflow-auto px-4 pb-10 pt-5 md:px-6">
+    <?php
+      $prev_mes = date('Y-m', strtotime($mes . '-01 -1 month'));
+      $next_mes = date('Y-m', strtotime($mes . '-01 +1 month'));
+      $qs_cal_base = array_merge($filtros_qs, ['vista' => 'calendario', 'cal_campo' => $cal_campo]);
+    ?>
+    <div class="glass p-4 md:p-6">
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <a href="/panel.php?<?= e(http_build_query(array_merge($qs_cal_base, ['mes' => $prev_mes]))) ?>" class="icono-btn" aria-label="Mes anterior">
+            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg>
+          </a>
+          <h2 class="min-w-[170px] text-center text-base font-semibold tracking-tight"><?= e($meses_es[substr($mes, 5, 2)] . ' ' . substr($mes, 0, 4)) ?></h2>
+          <a href="/panel.php?<?= e(http_build_query(array_merge($qs_cal_base, ['mes' => $next_mes]))) ?>" class="icono-btn" aria-label="Mes siguiente">
+            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg>
+          </a>
+        </div>
+        <form method="get" action="/panel.php" class="flex flex-wrap items-center gap-2">
+          <input type="hidden" name="vista" value="calendario">
+          <input type="hidden" name="mes" value="<?= e($mes) ?>">
+          <?php foreach ($filtros_qs as $k => $v): ?><input type="hidden" name="<?= e((string)$k) ?>" value="<?= e((string)$v) ?>"><?php endforeach; ?>
+          <label for="cal-campo" class="text-xs text-white/50">Ver fechas de</label>
+          <select id="cal-campo" name="cal_campo" class="campo !mt-0 !w-auto !py-2 text-[13px]" onchange="this.form.submit()">
+            <?php foreach ($campos_fecha as $cf): ?>
+              <option value="<?= e((string)$cf['clave']) ?>"<?= (string)$cf['clave'] === $cal_campo ? ' selected' : '' ?>><?= e((string)$cf['etiqueta']) ?></option>
+            <?php endforeach; ?>
+          </select>
+        </form>
+      </div>
+
+      <div class="grid grid-cols-7 gap-px overflow-hidden rounded-md border border-white/10 bg-white/10 text-xs">
+        <?php foreach (['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'] as $dw): ?>
+          <div class="bg-grafito px-2 py-2 text-center text-[11px] font-semibold uppercase tracking-wide text-white/45"><?= e($dw) ?></div>
+        <?php endforeach; ?>
+        <?php
+          $cursor = strtotime($cal_desde);
+          $limite = strtotime($cal_hasta);
+          while ($cursor <= $limite):
+            $f = date('Y-m-d', $cursor);
+            $en_mes = (substr($f, 0, 7) === $mes);
+            $evs = $eventos_cal[$f] ?? [];
+        ?>
+          <div class="min-h-[104px] bg-carbon/80 p-1.5 <?= $en_mes ? '' : 'opacity-40' ?> <?= $f === $hoy ? 'ring-1 ring-inset ring-acento/70' : '' ?>">
+            <div class="mb-1 flex items-center justify-between px-1">
+              <span class="text-[11px] font-semibold <?= $f === $hoy ? 'text-acento' : 'text-white/50' ?>"><?= (int)date('j', $cursor) ?></span>
+              <?php if ($evs): ?><span class="rounded-full bg-acento/15 px-1.5 text-[10px] font-semibold text-acentoClaro"><?= count($evs) ?></span><?php endif; ?>
+            </div>
+            <div class="space-y-1">
+              <?php foreach (array_slice($evs, 0, 4) as $ev): ?>
+                <button type="button" data-abrir="<?= (int)$ev['id'] ?>" class="block w-full truncate rounded border border-acento/25 bg-acento/10 px-1.5 py-1 text-left text-[11px] text-white/85 transition hover:border-acento/60 hover:bg-acento/20 hover:text-white" title="<?= e($ev['codigo'] . ' · ' . $ev['titulo']) ?>">
+                  <?= e($ev['titulo']) ?>
+                </button>
+              <?php endforeach; ?>
+              <?php if (count($evs) > 4): ?>
+                <div class="px-1 text-[10px] text-white/40">+<?= count($evs) - 4 ?> más</div>
+              <?php endif; ?>
+            </div>
+          </div>
+        <?php $cursor = strtotime('+1 day', $cursor); endwhile; ?>
+      </div>
+      <p class="mt-3 text-xs text-white/40">Cada registro aparece en el día que corresponde al campo elegido. Clic en un registro para abrir la tarjeta.</p>
+    </div>
+  </div>
+  <?php endif; ?>
+</div>
+
+<!-- ===================== DRAWER FILTROS ===================== -->
+<div id="filtros-overlay" class="fixed inset-0 z-[60] hidden bg-black/60 backdrop-blur-[2px]"></div>
+<aside id="drawer-filtros" class="drawer cerrado" aria-label="Filtros">
+  <div class="mb-4 flex items-center justify-between">
+    <h3 class="text-lg font-semibold tracking-tight">Filtros</h3>
+    <button type="button" class="icono-btn" data-cerrar-filtros aria-label="Cerrar filtros">
+      <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <form method="get" action="/panel.php" class="flex min-h-0 flex-1 flex-col">
+    <input type="hidden" name="vista" value="<?= e($vista) ?>">
+    <?php if ($vista === 'calendario'): ?>
+      <input type="hidden" name="cal_campo" value="<?= e($cal_campo) ?>">
+      <input type="hidden" name="mes" value="<?= e($mes) ?>">
+    <?php endif; ?>
+    <div class="min-h-0 flex-1 space-y-5 overflow-y-auto pr-1">
+      <div>
+        <label class="etiqueta" for="fl-q">Búsqueda general</label>
+        <input id="fl-q" name="q" type="search" class="campo" placeholder="Nombre, ID, asesor, CUIT…" value="<?= e($filtros['q']) ?>">
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="etiqueta" for="fl-desde">Fecha de registro desde</label>
+          <input id="fl-desde" name="desde" type="date" class="campo" value="<?= e($filtros['desde']) ?>">
+        </div>
+        <div>
+          <label class="etiqueta" for="fl-hasta">Fecha de registro hasta</label>
+          <input id="fl-hasta" name="hasta" type="date" class="campo" value="<?= e($filtros['hasta']) ?>">
+        </div>
+      </div>
+      <?php if ($campos_lista): ?>
+      <div>
+        <h4 class="mb-2 text-xs font-semibold uppercase tracking-wide text-white/45">Filtros por campo</h4>
+        <div class="space-y-3.5">
+          <?php foreach ($campos_lista as $c): $cl = (string)$c['clave']; $sel = (string)($filtros['campos'][$cl] ?? ''); ?>
+          <div>
+            <label class="etiqueta" for="fl-<?= e($cl) ?>"><?= e((string)$c['etiqueta']) ?><?= $c['grupo'] === 'contencion' ? ' · Contención' : '' ?></label>
+            <select id="fl-<?= e($cl) ?>" name="f_<?= e($cl) ?>" class="campo">
+              <option value="">Todos</option>
+              <?php foreach (campo_panel_opciones($c) as $op): ?>
+                <option value="<?= e($op) ?>"<?= $op === $sel ? ' selected' : '' ?>><?= e($op) ?></option>
+              <?php endforeach; ?>
+            </select>
+          </div>
+          <?php endforeach; ?>
+        </div>
+      </div>
+      <?php endif; ?>
+    </div>
+    <div class="mt-4 flex items-center gap-2 border-t border-white/10 pt-4">
+      <a href="/panel.php?vista=<?= e($vista) ?>" class="cta-sec flex-1 justify-center py-2.5 text-[13px]">Limpiar</a>
+      <button type="submit" class="cta flex-1 justify-center py-2.5 text-[13px]">Aplicar filtros</button>
+    </div>
+  </form>
+  <form method="post" action="/panel.php" class="mt-4 border-t border-white/10 pt-4">
+    <?= csrf_campo() ?>
+    <input type="hidden" name="accion" value="guardar_filtro">
+    <input type="hidden" name="volver_qs" value="<?= e($volver_qs) ?>">
+    <input type="hidden" name="filtro_qs" id="filtro-qs-guardar" value="<?= e($volver_qs) ?>">
+    <label class="etiqueta" for="fl-guardar-nombre">Guardar filtros actuales como</label>
+    <div class="mt-1.5 flex gap-2">
+      <input id="fl-guardar-nombre" name="nombre" type="text" maxlength="60" class="campo !mt-0 flex-1" placeholder="Ej.: Contención · sin comunicar">
+      <button type="submit" class="cta-sec px-4 py-2.5 text-[13px]">Guardar</button>
+    </div>
+    <p class="mt-2 text-[11px] text-white/40">Se guarda la combinación de filtros que está aplicada en el panel.</p>
+  </form>
+</aside>
+
+<!-- ===================== DRAWER COLUMNAS ===================== -->
+<div id="columnas-overlay" class="fixed inset-0 z-[60] hidden bg-black/60 backdrop-blur-[2px]"></div>
+<aside id="drawer-columnas" class="drawer cerrado" aria-label="Columnas">
+  <div class="mb-4 flex items-center justify-between">
+    <h3 class="text-lg font-semibold tracking-tight">Columnas de la tabla</h3>
+    <button type="button" class="icono-btn" data-cerrar-columnas aria-label="Cerrar columnas">
+      <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+  <form method="post" action="/panel.php" id="form-columnas" class="flex min-h-0 flex-1 flex-col">
+    <?= csrf_campo() ?>
+    <input type="hidden" name="accion" value="guardar_columnas">
+    <input type="hidden" name="volver_qs" value="<?= e($volver_qs) ?>">
+    <div id="cols-lista" class="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
+      <?php foreach ($campos as $c): $cl = (string)$c['clave']; $marcada = in_array($cl, $columnas_activas, true); $fija = in_array($cl, $columnas_fijas, true); ?>
+      <div class="col-row flex items-center gap-2 rounded-md border border-white/10 bg-white/[0.03] px-3 py-2" data-clave="<?= e($cl) ?>">
+        <div class="flex flex-col gap-0.5">
+          <button type="button" class="btn-col-mover text-[10px] leading-none text-white/35 hover:text-acento" data-dir="-1" title="Subir" aria-label="Subir">▲</button>
+          <button type="button" class="btn-col-mover text-[10px] leading-none text-white/35 hover:text-acento" data-dir="1" title="Bajar" aria-label="Bajar">▼</button>
+        </div>
+        <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-sm">
+          <input type="checkbox" data-col-check value="<?= e($cl) ?>" class="h-4 w-4 shrink-0 accent-acento"<?= $marcada ? ' checked' : '' ?>>
+          <span class="truncate"><?= e((string)$c['etiqueta']) ?></span>
+          <?php if (!empty($c['numero'])): ?><span class="ml-auto shrink-0 text-[10px] text-white/35">N.º <?= (int)$c['numero'] ?></span><?php endif; ?>
+        </label>
+        <label class="flex shrink-0 cursor-pointer items-center gap-1 text-[11px] text-white/45" title="Fijar columna a la izquierda">
+          <input type="checkbox" data-col-fija value="<?= e($cl) ?>" class="h-3.5 w-3.5 accent-acento"<?= $fija ? ' checked' : '' ?>>
+          Fijar
+        </label>
+      </div>
+      <?php endforeach; ?>
+    </div>
+    <div class="mt-4 flex items-center gap-2 border-t border-white/10 pt-4">
+      <button type="button" id="cols-restablecer" class="cta-sec flex-1 justify-center py-2.5 text-[13px]">Por defecto</button>
+      <button type="submit" class="cta flex-1 justify-center py-2.5 text-[13px]">Guardar columnas</button>
+    </div>
+  </form>
+</aside>
+
+<!-- ===================== MODAL TARJETA ===================== -->
+<div id="modal" class="fixed inset-0 z-[80] hidden">
+  <div id="modal-fondo" class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+  <div class="pointer-events-none absolute inset-0 flex items-start justify-center overflow-y-auto p-3 md:p-6">
+    <div id="modal-body" class="pointer-events-auto relative w-full max-w-5xl"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const csrf = <?= json_encode(csrf_token()) ?>;
+  const panelBase = '/panel.php';
+  const modal = document.getElementById('modal');
+  const modalBody = document.getElementById('modal-body');
+
+  // ---------- Drawers ----------
+  function abrirDrawer(idDrawer, idOverlay) {
+    document.getElementById(idDrawer).classList.remove('cerrado');
+    document.getElementById(idOverlay).classList.remove('hidden');
+  }
+  function cerrarDrawer(idDrawer, idOverlay) {
+    document.getElementById(idDrawer).classList.add('cerrado');
+    document.getElementById(idOverlay).classList.add('hidden');
+  }
+  const btnFiltros = document.getElementById('btn-filtros');
+  if (btnFiltros) btnFiltros.addEventListener('click', () => abrirDrawer('drawer-filtros', 'filtros-overlay'));
+  document.getElementById('filtros-overlay').addEventListener('click', () => cerrarDrawer('drawer-filtros', 'filtros-overlay'));
+  document.querySelectorAll('[data-cerrar-filtros]').forEach(b => b.addEventListener('click', () => cerrarDrawer('drawer-filtros', 'filtros-overlay')));
+  const btnColumnas = document.getElementById('btn-columnas');
+  if (btnColumnas) btnColumnas.addEventListener('click', () => abrirDrawer('drawer-columnas', 'columnas-overlay'));
+  document.getElementById('columnas-overlay').addEventListener('click', () => cerrarDrawer('drawer-columnas', 'columnas-overlay'));
+  document.querySelectorAll('[data-cerrar-columnas]').forEach(b => b.addEventListener('click', () => cerrarDrawer('drawer-columnas', 'columnas-overlay')));
+
+  // ---------- Drawer filtros: guardar filtro usa la query aplicada ----------
+  // (el hidden #filtro-qs-guardar ya viene con la query actual del panel)
+
+  // ---------- Drawer columnas: mover y enviar ----------
+  const colsLista = document.getElementById('cols-lista');
+  if (colsLista) {
+    colsLista.addEventListener('click', (e) => {
+      const btn = e.target.closest('.btn-col-mover');
+      if (!btn) return;
+      const row = btn.closest('.col-row');
+      const dir = parseInt(btn.dataset.dir, 10);
+      if (dir < 0 && row.previousElementSibling) row.parentNode.insertBefore(row, row.previousElementSibling);
+      if (dir > 0 && row.nextElementSibling) row.parentNode.insertBefore(row.nextElementSibling, row);
+    });
+    const formCols = document.getElementById('form-columnas');
+    formCols.addEventListener('submit', (e) => {
+      // Armar inputs ocultos según el orden actual del DOM (solo columnas marcadas).
+      formCols.querySelectorAll('input[type="hidden"][data-dinamico]').forEach(el => el.remove());
+      colsLista.querySelectorAll('.col-row').forEach(row => {
+        const chk = row.querySelector('[data-col-check]');
+        const fija = row.querySelector('[data-col-fija]');
+        if (!chk || !chk.checked) return;
+        const h1 = document.createElement('input');
+        h1.type = 'hidden'; h1.name = 'columnas[]'; h1.value = chk.value; h1.dataset.dinamico = '1';
+        formCols.appendChild(h1);
+        if (fija && fija.checked) {
+          const h2 = document.createElement('input');
+          h2.type = 'hidden'; h2.name = 'fijas[]'; h2.value = fija.value; h2.dataset.dinamico = '1';
+          formCols.appendChild(h2);
+        }
+      });
+    });
+    const btnReset = document.getElementById('cols-restablecer');
+    if (btnReset) btnReset.addEventListener('click', () => {
+      const def = <?= json_encode(panel_columnas_por_defecto()) ?>;
+      colsLista.querySelectorAll('.col-row').forEach(row => {
+        const chk = row.querySelector('[data-col-check]');
+        const fija = row.querySelector('[data-col-fija]');
+        if (chk) chk.checked = def.includes(chk.value);
+        if (fija) fija.checked = false;
+      });
+    });
+  }
+
+  // ---------- Tabla: ordenar y buscar por columna ----------
+  const tabla = document.getElementById('tabla-panel');
+  if (tabla) {
+    const tbody = tabla.querySelector('tbody');
+    const ths = Array.from(tabla.querySelectorAll('thead tr:first-child th[data-sort]'));
+    ths.forEach((th, idx) => {
+      th.addEventListener('click', () => {
+        const key = th.dataset.sort;
+        const asc = th.dataset.orden !== 'asc';
+        ths.forEach(o => { o.dataset.orden = ''; const s = o.querySelector('.sort-ind'); if (s) s.textContent = '↕'; });
+        th.dataset.orden = asc ? 'asc' : 'desc';
+        const s = th.querySelector('.sort-ind'); if (s) s.textContent = asc ? '↑' : '↓';
+        const filas = Array.from(tbody.querySelectorAll('tr[data-id]'));
+        filas.sort((a, b) => {
+          const ca = a.querySelector('td[data-col="' + key + '"]');
+          const cb = b.querySelector('td[data-col="' + key + '"]');
+          const va = (ca ? ca.textContent : '').trim();
+          const vb = (cb ? cb.textContent : '').trim();
+          const na = va.replace(/[^0-9,.\-]/g, '').replace(/\\./g, '').replace(',', '.');
+          const nb = vb.replace(/[^0-9,.\-]/g, '').replace(/\\./g, '').replace(',', '.');
+          let cmp;
+          if (va !== '' && vb !== '' && va !== '—' && vb !== '—' && !isNaN(Number(na)) && !isNaN(Number(nb)) && /[0-9]/.test(va) && /[0-9]/.test(vb) && !/[A-Za-z]/.test(va) && !/[A-Za-z]/.test(vb)) {
+            cmp = Number(na) - Number(nb);
+          } else {
+            cmp = va.localeCompare(vb, 'es', { numeric: true, sensitivity: 'base' });
+          }
+          return asc ? cmp : -cmp;
+        });
+        filas.forEach(f => tbody.appendChild(f));
+      });
+    });
+    const aplicarBusquedaColumnas = () => {
+      const busquedas = {};
+      tabla.querySelectorAll('[data-buscar-col]').forEach(inp => {
+        const v = inp.value.trim().toLowerCase();
+        if (v !== '') busquedas[inp.dataset.buscarCol] = v;
+      });
+      let visibles = 0;
+      tbody.querySelectorAll('tr[data-id]').forEach(tr => {
+        let ok = true;
+        for (const [col, q] of Object.entries(busquedas)) {
+          const td = tr.querySelector('td[data-col="' + col + '"]');
+          if (!td || !td.textContent.toLowerCase().includes(q)) { ok = false; break; }
+        }
+        tr.classList.toggle('hidden', !ok);
+        if (ok) visibles++;
+      });
+      const aviso = document.getElementById('tabla-vacia');
+      if (aviso) aviso.classList.toggle('hidden', visibles > 0 || tbody.querySelectorAll('tr[data-id]').length === 0);
+    };
+    tabla.querySelectorAll('[data-buscar-col]').forEach(inp => inp.addEventListener('input', aplicarBusquedaColumnas));
+  }
+
+  // ---------- Tarjeta (modal) ----------
+  window.abrirTarjeta = async function (id, actualizarUrl = true) {
+    try {
+      const actuales = new URLSearchParams(window.location.search);
+      actuales.delete('abrir');
+      const volver = actuales.toString();
+      const url = '/registro.php?id=' + encodeURIComponent(id) + '&modal=1&volver=' + encodeURIComponent(volver);
+      const resp = await fetch(url, { headers: { 'X-Requested-With': 'fetch' } });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      modalBody.innerHTML = await resp.text();
+      modal.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+      if (actualizarUrl) {
+        const p = new URLSearchParams(window.location.search);
+        p.set('abrir', id);
+        history.replaceState(null, '', panelBase + '?' + p.toString());
+      }
+      const sc = modal.querySelector('[data-scroll-modal]');
+      if (sc) sc.scrollTop = 0;
+    } catch (err) {
+      alert('No se pudo abrir la tarjeta. ' + err.message);
+    }
+  };
+  window.cerrarTarjeta = function () {
+    modal.classList.add('hidden');
+    modalBody.innerHTML = '';
+    document.body.classList.remove('overflow-hidden');
+    const p = new URLSearchParams(window.location.search);
+    if (p.has('abrir')) {
+      p.delete('abrir');
+      const qs = p.toString();
+      history.replaceState(null, '', panelBase + (qs ? '?' + qs : ''));
+      // Refrescar para ver cambios guardados en la tabla.
+      window.location.href = panelBase + (qs ? '?' + qs : '');
+    }
+  };
+  window.mostrarTab = function (tab) {
+    if (!modalBody) return;
+    modalBody.querySelectorAll('[data-tab-panel]').forEach(el => {
+      el.classList.toggle('hidden', el.dataset.tabPanel !== tab);
+    });
+    modalBody.querySelectorAll('[data-tab-btn]').forEach(b => {
+      b.classList.toggle('activo', b.dataset.tabBtn === tab);
+    });
+  };
+  window.eliminarRegistro = async function (id) {
+    if (!confirm('¿Eliminar definitivamente este registro? Se borran su historial y sus comentarios.')) return;
+    const p = new URLSearchParams(window.location.search);
+    p.delete('abrir');
+    const fd = new FormData();
+    fd.append('registro_id', id);
+    fd.append('csrf', csrf);
+    fd.append('volver', p.toString());
+    try {
+      const resp = await fetch('/eliminar_registro.php', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch' } });
+      const j = await resp.json();
+      if (!j.ok) { alert(j.msg || 'No se pudo eliminar.'); return; }
+      const qs = p.toString();
+      window.location.href = panelBase + (qs ? '?' + qs : '');
+    } catch (err) {
+      alert('No se pudo eliminar. ' + err.message);
+    }
+  };
+
+  document.getElementById('modal-fondo').addEventListener('click', () => window.cerrarTarjeta());
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !modal.classList.contains('hidden')) window.cerrarTarjeta();
+  });
+
+  // Delegación: cualquier [data-abrir] o click en fila de la tabla.
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-abrir]');
+    if (btn) { e.preventDefault(); window.abrirTarjeta(btn.dataset.abrir); return; }
+    const tr = e.target.closest('#tabla-panel tbody tr[data-id]');
+    if (tr && !e.target.closest('button, a, input, select, textarea')) {
+      window.abrirTarjeta(tr.dataset.id);
+    }
+  });
+
+  // Auto-abrir si la URL trae ?abrir=ID (después de guardar o recargar).
+  const params = new URLSearchParams(window.location.search);
+  const abrir = params.get('abrir');
+  if (abrir && /^\d+$/.test(abrir)) {
+    window.abrirTarjeta(abrir, false);
+  }
+})();
+</script>
+<?php require __DIR__ . '/../views/footer.php'; ?>

@@ -1,0 +1,38 @@
+Options -Indexes
+DirectoryIndex index.php
+
+RewriteEngine On
+RewriteBase /
+
+# Solo responde en pdaadjcon.fadua.ar (localhost queda habilitado para desarrollo).
+# Cualquier otro host (IP, fadua.ar, dominio de preview) recibe 403.
+RewriteCond %{HTTP_HOST} !^pdaadjcon\.fadua\.ar$ [NC]
+RewriteCond %{HTTP_HOST} !^localhost(:\d+)?$ [NC]
+RewriteCond %{HTTP_HOST} !^127\.0\.0\.1(:\d+)?$ [NC]
+RewriteRule ^ - [F,L]
+
+# Forzar HTTPS (se saltea en local)
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP_HOST} !^localhost [NC]
+RewriteCond %{HTTP_HOST} !^127\.0\.0\.1 [NC]
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# URLs limpias
+RewriteRule ^$ index.php [L]
+RewriteRule ^ingresar$ ingresar.php [L]
+RewriteRule ^login$ ingresar.php [L]
+RewriteRule ^panel$ panel.php [L]
+RewriteRule ^salir$ salir.php [L]
+RewriteRule ^novedades$ novedades.php [L]
+
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set X-Frame-Options "SAMEORIGIN"
+  Header set Referrer-Policy "strict-origin-when-cross-origin"
+  Header set X-Robots-Tag "noindex, nofollow"
+</IfModule>
+
+# No servir archivos ocultos (.env, .git, etc.)
+<FilesMatch "^\.">
+  Require all denied
+</FilesMatch>

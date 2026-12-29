@@ -1,0 +1,14 @@
+# Configuración local con credenciales (NUNCA se commitea)
+config/config.local.php
+
+# Secretos / empaquetados
+*.zip
+.env
+
+# Archivos temporales del sistema
+.DS_Store
+Thumbs.db
+
+# Logs / storage local
+storage/*
+!storage/.gitkeep

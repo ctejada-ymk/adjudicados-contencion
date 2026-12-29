@@ -1,0 +1,32 @@
+# .htaccess raíz SOLO para el plan B:
+# se usa si el document root del subdominio queda en la carpeta del repo
+# (ej. /public_html/pdaadjcon) y no se puede apuntar a /public.
+# Si el document root ya apunta a public/, este archivo queda fuera del alcance web.
+
+Options -Indexes
+
+RewriteEngine On
+RewriteBase /
+
+# Solo responde en pdaadjcon.fadua.ar (localhost queda habilitado para desarrollo).
+# Cualquier otro host (IP, fadua.ar, dominio de preview) recibe 403.
+RewriteCond %{HTTP_HOST} !^pdaadjcon\.fadua\.ar$ [NC]
+RewriteCond %{HTTP_HOST} !^localhost(:\d+)?$ [NC]
+RewriteCond %{HTTP_HOST} !^127\.0\.0\.1(:\d+)?$ [NC]
+RewriteRule ^ - [F,L]
+
+# Forzar HTTPS (se saltea en local)
+RewriteCond %{HTTPS} !=on
+RewriteCond %{HTTP_HOST} !^localhost [NC]
+RewriteCond %{HTTP_HOST} !^127\.0\.0\.1 [NC]
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Bloquear carpetas internas
+RewriteRule ^(src|config|database|views|bin|storage)(/|$) - [F,L]
+
+# No reescribir archivos ocultos (.git, .gitignore, .htaccess)
+RewriteRule (^|/)\. - [F,L]
+
+# Enviar todo a public/
+RewriteCond %{REQUEST_URI} !^/public/
+RewriteRule ^(.*)$ public/$1 [L]
