@@ -21,13 +21,39 @@ Guía paso a paso para publicar el sistema y verificarlo. El repositorio remoto 
 
 ### Opción A — Git en hPanel (recomendado)
 
-1. En hPanel → **Avanzado → Git** (o "Acceso Git"), conectar el repositorio `https://github.com/ctejada-ymk/adjudicados-contencion`, rama `main`, directorio de instalación por ejemplo `/home/uXXXXXXXX/domains/pdaadjcon.fadua.ar/public_html` o una carpeta dedicada `.../pdaadjcon`.
-2. Configurar el **deploy automático** (webhook de GitHub) si está disponible, o hacer **Pull/Deploy** manual desde hPanel cada vez que se pushee a `main`.
-3. **Document root del subdominio**: en hPanel → **Dominios → Subdominios → editar** el subdominio, apuntar el document root a la carpeta **`public`** dentro del directorio del repo (por ejemplo `.../pdaadjcon/public`). Esta es la opción recomendada.
+1. En hPanel → **Avanzado → Git** (o "Acceso Git"), conectar el repositorio `https://github.com/ctejada-ymk/adjudicados-contencion`, rama `main`.
+2. **Estructura de carpetas (importante):** el repositorio **no** tiene una carpeta `pdaadjcon/` en la raíz. Su raíz contiene directamente `.htaccess`, `public/`, `src/`, `config/`, `database/`, `views/`, `bin/` y la documentación. Por lo tanto:
+   - El **source directory** debe ser `./` (la raíz del repo). No usar `pdaadjcon` como source directory: esa carpeta no existe en el repositorio y el deploy falla o queda anidado.
+   - El contenido del repo debe quedar directamente en `public_html/pdaadjcon/` (la raíz pública del subdominio), por ejemplo:
+     ```text
+     public_html/
+     └── pdaadjcon/                 ← raíz pública del subdominio
+         ├── .htaccess              (plan B: redirige a public/ y bloquea carpetas internas)
+         ├── public/
+         │   ├── index.php
+         │   └── ...
+         ├── src/
+         ├── config/
+         │   └── config.local.php   (se crea a mano en el servidor)
+         └── database/
+     ```
+   - **Evitar el desastre típico:** que el repo quede en `public_html/pdaadjcon/pdaadjcon/`. Si eso pasa, el sitio no responde (`/` da 403/500 y las URLs reales quedan bajo `/pdaadjcon/`), hay que corregir la carpeta destino en el deploy o mover el contenido un nivel arriba (conservando `config/config.local.php` si ya se creó) y volver a desplegar.
+3. Configurar el **deploy automático** (webhook de GitHub) si está disponible, o hacer **Pull/Deploy** manual desde hPanel cada vez que se pushee a `main`.
+4. **Document root del subdominio (recomendado):** en hPanel → **Dominios → Subdominios → editar** el subdominio, apuntar el document root a `public_html/pdaadjcon/public` (la carpeta `public` dentro del repo). Así `config/`, `src/` y `database/` quedan fuera del alcance web. Si el panel no permite cambiar el document root, usar la Opción B.
 
 ### Opción B — document root en la raíz del repo (plan B)
 
-Si no se puede cambiar el document root a `public/`, dejar el document root en la carpeta del repo. El `.htaccess` de la raíz reescribe todo hacia `public/` y bloquea `src/`, `config/`, `database/`, `views/`, `bin/` y `storage/`. No requiere cambios en el código.
+Si no se puede cambiar el document root a `public/`, dejar el document root en `public_html/pdaadjcon` (donde quedó el repo, **sin** una segunda carpeta `pdaadjcon/`). El `.htaccess` de la raíz reescribe todo hacia `public/` y bloquea `src/`, `config/`, `database/`, `views/`, `bin/` y `storage/`. No requiere cambios en el código.
+
+### Diagnóstico rápido de la estructura desplegada
+
+| URL probada | Si el deploy está bien (plan A con docroot en `public/`) | Si el deploy está bien (plan B con docroot en la raíz del repo) | Si el repo quedó anidado en `.../pdaadjcon/pdaadjcon/` |
+| --- | --- | --- | --- |
+| `/` | Redirige a `/ingresar.php` (o muestra login) | Redirige a `/ingresar.php` (vía `.htaccess`) | **403** (no hay índice en `.../pdaadjcon/`) |
+| `/panel.php` | Redirige a `/ingresar.php` | Redirige a `/ingresar.php` | **404** |
+| `/pdaadjcon/` | 404 | 404 | **500** (ejecuta el `public/index.php` anidado) |
+| `/pdaadjcon/public/panel.php` | 404 | 404 | **500** |
+| `/pdaadjcon/database/esquema.sql` | 404 | 404 | **403** (lo bloquea el `.htaccess` del repo anidado) |
 
 ### Opción C — Subida por FTP/Archivos
 
