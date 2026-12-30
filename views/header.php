@@ -77,11 +77,11 @@ if (!headers_sent()) {
     .modal-cuerpo::-webkit-scrollbar-track { background: #09090B; }
     .modal-cuerpo::-webkit-scrollbar-thumb { background: #EF4444; border-radius: 999px; border: 2px solid #09090B; }
     .modal-cuerpo::-webkit-scrollbar-thumb:hover { background: #F87171; }
-    /* Columnas fijadas de la tabla: fondo más claro (y opaco, porque tapan a las que se desplazan). */
-    #tabla-panel td.col-fija { background-color: #212127; }
-    #tabla-panel th.col-fija { background-color: #2B2B33; }
+    /* Columnas fijadas de la tabla: bordó oscuro, opaco porque tapan a las que se desplazan. */
+    #tabla-panel td.col-fija { background-color: #2A0D14; box-shadow: inset 1px 0 0 #5C1A29, inset -1px 0 0 #5C1A29; }
+    #tabla-panel th.col-fija { background-color: #3D111C; box-shadow: inset 1px 0 0 #5C1A29, inset -1px 0 0 #5C1A29; }
     #tabla-panel tbody tr:hover td.col-fija,
-    #tabla-panel tbody tr:has([data-sel-fila]:checked) td.col-fija { background-color: #38242A; }
+    #tabla-panel tbody tr:has([data-sel-fila]:checked) td.col-fija { background-color: #511827; }
     [hidden] { display: none !important; }
     .pantalla { animation: subir .7s cubic-bezier(.2,.7,.2,1) both; }
     @keyframes subir { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
