@@ -6,7 +6,7 @@ Registro de cambios del sistema **FADUA S.A. · Registos de Adjudicados y Conten
 
 ### Columnas fijas más visibles
 
-- Las columnas fijadas a la izquierda o a la derecha ahora tienen un fondo **bordó oscuro** que las distingue del resto de la tabla.
+- Las columnas fijadas a la izquierda o a la derecha ahora tienen un fondo **gris apenas más claro** que las distingue del resto de la tabla.
 
 ## v1.0.8 · 30/12/2026
 
