@@ -46,23 +46,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $clave = (string)($_POST['clave'] ?? '');
         $lado = (string)($_POST['lado'] ?? '');
         $activas = panel_columnas_activas($pdo, (int)$u['id'], $campos);
-        if (in_array($clave, $activas, true) && in_array($lado, ['izq', 'der'], true)) {
+        if (in_array($clave, $activas, true) && in_array($lado, ['izq', 'der', 'ninguno'], true)) {
             $izq = panel_columnas_fijas($pdo, (int)$u['id']);
             $der = panel_columnas_fijas_derecha($pdo, (int)$u['id']);
             if ($lado === 'izq') {
-                if (in_array($clave, $izq, true)) {
-                    $izq = array_values(array_diff($izq, [$clave]));
-                } else {
-                    $izq[] = $clave;
-                    $der = array_values(array_diff($der, [$clave]));
-                }
+                $izq = array_values(array_diff($izq, [$clave]));
+                $izq[] = $clave;
+                $der = array_values(array_diff($der, [$clave]));
+            } elseif ($lado === 'der') {
+                $der = array_values(array_diff($der, [$clave]));
+                $der[] = $clave;
+                $izq = array_values(array_diff($izq, [$clave]));
             } else {
-                if (in_array($clave, $der, true)) {
-                    $der = array_values(array_diff($der, [$clave]));
-                } else {
-                    $der[] = $clave;
-                    $izq = array_values(array_diff($izq, [$clave]));
-                }
+                $izq = array_values(array_diff($izq, [$clave]));
+                $der = array_values(array_diff($der, [$clave]));
             }
             $izq = array_values(array_intersect($activas, $izq));
             $der = array_values(array_intersect($activas, $der));
@@ -246,34 +243,35 @@ require __DIR__ . '/../views/header.php';
                 $cl = (string)$c['clave'];
                 $es_fija_izq = in_array($cl, $columnas_fijas, true);
                 $es_fija_der = in_array($cl, $columnas_fijas_der, true);
-                $clase_pin = ($es_fija_izq || $es_fija_der) ? 'sticky z-20 bg-grafito' : '';
+                $es_fija = $es_fija_izq || $es_fija_der;
+                $clase_pin = $es_fija ? 'sticky z-20 bg-grafito' : '';
+                $clase_pin_btn = $es_fija ? 'opacity-100 text-acento' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100';
+                $lado_pin = $es_fija_izq ? 'izq' : ($es_fija_der ? 'der' : '');
               ?>
-              <th data-col="<?= e($cl) ?>" data-tipo="<?= e((string)$c['tipo']) ?>" class="<?= $clase_pin ?> whitespace-nowrap border-b border-white/10 px-4 py-3 font-semibold text-white/80">
-                <span class="flex items-center justify-between gap-2">
-                  <span class="inline-flex items-center gap-1.5"><?= e((string)$c['etiqueta']) ?></span>
-                  <span class="inline-grid shrink-0 grid-cols-2 gap-1">
-                    <button type="button" class="th-btn" data-sort-dir="asc" data-col-target="<?= e($cl) ?>" title="Ordenar ascendente" aria-label="Ordenar <?= e((string)$c['etiqueta']) ?> ascendente">▲</button>
-                    <button type="button" class="th-btn" data-sort-dir="desc" data-col-target="<?= e($cl) ?>" title="Ordenar descendente" aria-label="Ordenar <?= e((string)$c['etiqueta']) ?> descendente">▼</button>
-                    <button type="button" class="th-btn<?= $es_fija_izq ? ' activo' : '' ?>" data-pin="izq" data-col-target="<?= e($cl) ?>" title="Fijar a la izquierda" aria-label="Fijar <?= e((string)$c['etiqueta']) ?> a la izquierda">◄</button>
-                    <button type="button" class="th-btn<?= $es_fija_der ? ' activo' : '' ?>" data-pin="der" data-col-target="<?= e($cl) ?>" title="Fijar a la derecha" aria-label="Fijar <?= e((string)$c['etiqueta']) ?> a la derecha">►</button>
-                  </span>
-                </span>
+              <th data-col="<?= e($cl) ?>" data-tipo="<?= e((string)$c['tipo']) ?>" data-fijada="<?= $lado_pin ?>" aria-sort="none" class="group <?= $clase_pin ?> whitespace-nowrap border-b border-white/10 px-3 py-2 text-left text-[12px] font-semibold text-white/80">
+                <div class="flex items-center justify-between gap-[6px] whitespace-nowrap">
+                  <button type="button" class="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-[6px] text-left font-semibold text-white/80 transition hover:text-white" data-sort-col="<?= e($cl) ?>" title="Ordenar por <?= e((string)$c['etiqueta']) ?>" aria-label="Ordenar por <?= e((string)$c['etiqueta']) ?>">
+                    <span class="truncate"><?= e((string)$c['etiqueta']) ?></span>
+                    <span class="sort-icon shrink-0 text-[10px] leading-none text-white/25" data-sort-icon aria-hidden="true">↕</span>
+                  </button>
+                  <button type="button" class="pin-menu-btn inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-[14px] leading-none text-white/50 transition hover:bg-white/10 hover:text-white <?= $clase_pin_btn ?>" data-pin-menu="<?= e($cl) ?>" data-fijada="<?= $es_fija ? '1' : '0' ?>" aria-haspopup="true" aria-expanded="false" aria-controls="pin-menu" aria-label="Opciones de fijado para <?= e((string)$c['etiqueta']) ?>" title="Fijar columna">⋮</button>
+                </div>
               </th>
               <?php endforeach; ?>
-              <th data-accion="1" class="sticky right-0 z-20 whitespace-nowrap border-b border-white/10 bg-grafito px-4 py-3 text-right font-semibold text-white/50">Abrir</th>
+              <th data-accion="1" class="sticky right-0 z-20 whitespace-nowrap border-b border-white/10 bg-grafito px-4 py-2 text-right text-[12px] font-semibold text-white/50">Abrir</th>
             </tr>
-            <tr class="bg-grafito/80">
+            <tr class="bg-white/[0.02]">
               <?php foreach ($cols_tabla as $c):
                 $cl = (string)$c['clave'];
                 $es_fija_izq = in_array($cl, $columnas_fijas, true);
                 $es_fija_der = in_array($cl, $columnas_fijas_der, true);
                 $clase_pin = ($es_fija_izq || $es_fija_der) ? 'sticky z-20 bg-grafito' : '';
               ?>
-              <th data-col="<?= e($cl) ?>" class="<?= $clase_pin ?> border-b border-white/10 px-2 py-1.5">
-                <input type="search" data-buscar-col="<?= e($cl) ?>" placeholder="Buscar…" class="w-full min-w-[110px] rounded border border-white/10 bg-carbon/70 px-2 py-1 text-[12px] font-normal text-white outline-none placeholder:text-white/25 focus:border-acento/70" aria-label="Buscar en <?= e((string)$c['etiqueta']) ?>">
+              <th data-col="<?= e($cl) ?>" class="<?= $clase_pin ?> border-b border-white/5 px-2 py-1">
+                <input type="search" data-buscar-col="<?= e($cl) ?>" placeholder="Buscar…" size="1" class="block w-full min-w-0 rounded border border-white/10 bg-carbon/60 px-2 py-0.5 text-[11px] font-normal text-white outline-none placeholder:text-white/25 focus:border-acento/70" aria-label="Buscar en <?= e((string)$c['etiqueta']) ?>">
               </th>
               <?php endforeach; ?>
-              <th data-accion="1" class="sticky right-0 z-20 border-b border-white/10 bg-grafito"></th>
+              <th data-accion="1" class="sticky right-0 z-20 border-b border-white/5 bg-grafito"></th>
             </tr>
           </thead>
           <tbody>
@@ -477,6 +475,13 @@ require __DIR__ . '/../views/header.php';
   </form>
 </aside>
 
+<!-- ===================== MENÚ CONTEXTUAL DE FIJADO ===================== -->
+<div id="pin-menu" class="fixed z-[95] hidden min-w-[200px] rounded-lg border border-white/10 bg-grafito/95 p-1.5 shadow-[0_20px_50px_-10px_rgba(0,0,0,0.75)] backdrop-blur-sm" role="menu" aria-label="Opciones de fijado de columna">
+  <button type="button" role="menuitem" data-pin-op="izq" class="menu-item text-[13px]" title="Fijar esta columna a la izquierda">Fijar a la izquierda</button>
+  <button type="button" role="menuitem" data-pin-op="der" class="menu-item text-[13px]" title="Fijar esta columna a la derecha">Fijar a la derecha</button>
+  <button type="button" role="menuitem" data-pin-op="ninguno" class="menu-item text-[13px]" title="Quitar la fijación de esta columna">Desfijar</button>
+</div>
+
 <!-- ===================== MODAL TARJETA ===================== -->
 <div id="modal" class="fixed inset-0 z-[80] hidden">
   <div id="modal-fondo" class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
@@ -582,8 +587,18 @@ require __DIR__ . '/../views/header.php';
   if (tabla) {
     const tbody = tabla.querySelector('tbody');
     const ths = Array.from(tabla.querySelectorAll('thead tr:first-child th[data-col]'));
-    const limpiarOrden = () => {
-      tabla.querySelectorAll('[data-sort-dir]').forEach(b => b.classList.remove('activo'));
+    let sortEstado = { key: null, asc: true };
+    const pintarIconosOrden = () => {
+      ths.forEach(th => {
+        const icono = th.querySelector('[data-sort-icon]');
+        const activo = th.dataset.col === sortEstado.key;
+        if (icono) {
+          icono.textContent = activo ? (sortEstado.asc ? '▲' : '▼') : '↕';
+          icono.classList.toggle('text-acento', activo);
+          icono.classList.toggle('text-white/25', !activo);
+        }
+        th.setAttribute('aria-sort', activo ? (sortEstado.asc ? 'ascending' : 'descending') : 'none');
+      });
     };
     // Ordena según el tipo de campo; los vacíos quedan siempre al final.
     const ordenar = (key, asc, tipo) => {
@@ -611,14 +626,14 @@ require __DIR__ . '/../views/header.php';
       filas.forEach(f => tbody.appendChild(f));
     };
     ths.forEach(th => {
-      const key = th.dataset.col;
-      th.querySelectorAll('[data-sort-dir]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const asc = btn.dataset.sortDir === 'asc';
-          limpiarOrden();
-          btn.classList.add('activo');
-          ordenar(key, asc, th.dataset.tipo);
-        });
+      const btn = th.querySelector('[data-sort-col]');
+      if (!btn) return;
+      btn.addEventListener('click', () => {
+        const key = th.dataset.col;
+        if (sortEstado.key === key) sortEstado.asc = !sortEstado.asc;
+        else sortEstado = { key: key, asc: true };
+        pintarIconosOrden();
+        ordenar(key, sortEstado.asc, th.dataset.tipo);
       });
     });
 
@@ -639,9 +654,78 @@ require __DIR__ . '/../views/header.php';
       document.body.appendChild(form);
       form.submit();
     };
-    tabla.querySelectorAll('[data-pin]').forEach(btn => {
-      btn.addEventListener('click', () => enviarPin(btn.dataset.colTarget, btn.dataset.pin));
+    // Menú contextual de fijado (⋮).
+    const pinMenu = document.getElementById('pin-menu');
+    let pinClave = null;
+    let pinBtn = null;
+    const cerrarPinMenu = () => {
+      if (!pinMenu || pinMenu.classList.contains('hidden')) return;
+      pinMenu.classList.add('hidden');
+      if (pinBtn) {
+        pinBtn.setAttribute('aria-expanded', 'false');
+        if (pinBtn.dataset.fijada !== '1') pinBtn.style.opacity = '';
+      }
+      pinBtn = null;
+      pinClave = null;
+    };
+    const abrirPinMenu = (btn, clave) => {
+      if (!pinMenu) return;
+      cerrarPinMenu();
+      pinClave = clave;
+      pinBtn = btn;
+      btn.setAttribute('aria-expanded', 'true');
+      btn.style.opacity = '1';
+      pinMenu.classList.remove('hidden');
+      const r = btn.getBoundingClientRect();
+      const ancho = pinMenu.offsetWidth;
+      const alto = pinMenu.offsetHeight;
+      let left = Math.min(Math.max(8, r.right - ancho), window.innerWidth - ancho - 8);
+      let top = r.bottom + 6;
+      if (top + alto > window.innerHeight - 8) top = Math.max(8, r.top - alto - 6);
+      pinMenu.style.left = left + 'px';
+      pinMenu.style.top = top + 'px';
+      const primero = pinMenu.querySelector('button');
+      if (primero) primero.focus();
+    };
+    ths.forEach(th => {
+      const btn = th.querySelector('[data-pin-menu]');
+      if (!btn) return;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (pinClave === th.dataset.col && pinMenu && !pinMenu.classList.contains('hidden')) cerrarPinMenu();
+        else abrirPinMenu(btn, th.dataset.col);
+      });
     });
+    if (pinMenu) {
+      pinMenu.querySelectorAll('[data-pin-op]').forEach(op => {
+        op.addEventListener('click', () => {
+          const clave = pinClave;
+          cerrarPinMenu();
+          if (clave) enviarPin(clave, op.dataset.pinOp);
+        });
+      });
+      pinMenu.addEventListener('keydown', (e) => {
+        const items = Array.from(pinMenu.querySelectorAll('[role="menuitem"]'));
+        const i = items.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+          e.preventDefault();
+          const next = e.key === 'ArrowDown' ? (i + 1) % items.length : (i - 1 + items.length) % items.length;
+          items[next].focus();
+        } else if (e.key === 'Home') {
+          e.preventDefault(); items[0].focus();
+        } else if (e.key === 'End') {
+          e.preventDefault(); items[items.length - 1].focus();
+        }
+      });
+      document.addEventListener('click', (e) => {
+        if (!pinMenu.classList.contains('hidden') && !pinMenu.contains(e.target)) cerrarPinMenu();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') cerrarPinMenu();
+      });
+      window.addEventListener('resize', cerrarPinMenu);
+      window.addEventListener('scroll', cerrarPinMenu, true);
+    }
 
     // Posicionar columnas fijadas (sticky) con el desplazamiento correcto.
     const aplicarFijas = () => {

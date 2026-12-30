@@ -2,6 +2,15 @@
 
 Registro de cambios del sistema **FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta**. Se muestra dentro del sistema en **Novedades**.
 
+## v1.0.4 · 30/12/2026
+
+### Encabezados de tabla y privacidad
+
+- **Encabezados más limpios**: se quitaron los 4 botones en cuadrícula. Ahora todo el título de la columna es clickeable para ordenar (alterna ascendente/descendente) y muestra un icono minimalista `↕` tenue, que pasa a `▲`/`▼` rojo en la columna activa.
+- **Fijar columnas**: se reemplazaron ◄ ► por un botón `⋮` al extremo derecho visible al pasar el mouse (o siempre en rojo si la columna está fijada). Al hacer clic abre un menú con **Fijar a la izquierda**, **Fijar a la derecha** y **Desfijar**, con soporte de teclado y tooltips.
+- **Fila de filtros**: más compacta, con bordes sutiles y alineada al ancho real de cada columna.
+- **No indexar**: se agregó `noindex, nofollow` (meta tag, cabecera `X-Robots-Tag` y `robots.txt`) ya que la aplicación es de uso interno.
+
 ## v1.0.3 · 30/12/2026
 
 ### Ajustes de interfaz

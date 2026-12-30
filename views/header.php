@@ -5,12 +5,17 @@ $ocultar_cta_header = $ocultar_cta_header ?? false;
 $ruta_actual = (string)parse_url((string)($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
 $actual = (string)preg_replace('/\.php$/', '', basename($ruta_actual));
 $flash = flash_get();
+if (!headers_sent()) {
+    // Aplicación interna: no indexar en buscadores.
+    header('X-Robots-Tag: noindex, nofollow, noarchive');
+}
 ?>
 <!DOCTYPE html>
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
   <title><?= e((!empty($titulo) ? $titulo . ' · ' : '') . 'FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta') ?></title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

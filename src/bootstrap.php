@@ -20,6 +20,11 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+if (!headers_sent()) {
+    // Aplicación interna: no indexar en buscadores.
+    header('X-Robots-Tag: noindex, nofollow, noarchive');
+}
+
 $pdo = require __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/permisos.php';
