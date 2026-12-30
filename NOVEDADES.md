@@ -2,6 +2,18 @@
 
 Registro de cambios del sistema **FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta**. Se muestra dentro del sistema en **Novedades**.
 
+## v1.0.6 · 30/12/2026
+
+### Importación de datos desde CSV y Excel
+
+- **Botón Importar** en la barra del panel, a la izquierda de **Exportar CSV** (visible para usuarios con permiso de edición).
+- **Modal de 3 pasos** con cabecera fija y scroll interno:
+  1. **Archivo**: arrastrar y soltar o elegir archivo; acepta `.csv`, `.xlsx` y `.xls` (hasta 5 MB).
+  2. **Columnas**: muestra cada columna del archivo con un ejemplo y un selector para emparejarla con los campos de la base de datos o elegir **No importar / Ignorar**. Las coincidencias exactas o parecidas se preseleccionan automáticamente y un mismo campo no puede asignarse a dos columnas.
+  3. **Vista previa**: resumen de filas a importar, errores de formato, filas sin datos, avisos y botón **Confirmar importación**.
+- **Progreso y resultado**: durante la importación se muestra una barra de avance; al terminar el modal se cierra, el panel se actualiza solo y aparece la notificación con la cantidad de registros importados y de filas omitidas.
+- Cada registro importado genera su código y su historial, respeta los permisos del rol y aplica las mismas validaciones que la tarjeta. Fechas `dd/mm/aaaa`, `aaaa-mm-dd` y fechas de Excel se normalizan; los CSV aceptan separador `;`, `,` o tabulador y UTF-8 o Windows-1252.
+
 ## v1.0.5 · 30/12/2026
 
 ### Ajustes de tabla, administración y tarjeta

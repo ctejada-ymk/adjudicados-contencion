@@ -106,6 +106,19 @@ Registro de las decisiones técnicas y de producto tomadas para este sistema, co
 
 - El seed crea un Administrador (`ctejada@yuhmak.com`) y un Espectador (`ctejada@fadua.ar`) con contraseñas conocidas porque el repositorio es público. La documentación y el propio seed insisten en cambiarlas inmediatamente tras el despliegue.
 
+## 14. Importación CSV / XLSX / XLS
+
+- **Botón Importar** visible si `puede_editar_algo($u)`, ubicado inmediatamente a la izquierda de **Exportar CSV** con estilo `cta-sec` e ícono de subida. Abre un modal propio en `panel.php` de 3 pasos (Archivo → Columnas → Vista previa) con cabecera fija, cuerpo `.modal-cuerpo` scrolleable y el mismo bloqueo de scroll del fondo que la tarjeta.
+- **Endpoint** `public/importar.php` (JSON, POST con CSRF y `puede_editar_algo`) con acciones `analizar`, `validar`, `importar` y `cancelar`. El archivo se lee una sola vez y las filas normalizadas se guardan en un JSON temporal en `sys_get_temp_dir()` asociado a un token aleatorio en `$_SESSION['importaciones']` (vence a la hora; se borra al finalizar, cancelar o por limpieza de huérfanos de más de 2 horas).
+- **Lectores** en `src/importar_lectores.php`:
+  - CSV: separador `;`, `,` o tabulador detectado en la primera fila; BOM UTF-8/UTF-16; Windows-1252; comillas y saltos de línea estándar.
+  - XLSX: `ZipArchive` + XML (streaming con `XMLReader`); primera hoja; textos compartidos, inline strings, números y fechas por estilo/`numFmt` (incluye serial 1904).
+  - XLS: contenedor OLE/CFB + BIFF8 (primera hoja, SST, LABEL/RSTRING/LABELSST, NUMBER, RK, MULRK, BOOLERR, FORMULA cacheada y fechas por XF). Si el `.xls` es en realidad XML SpreadsheetML o una tabla HTML, se parsea como tal; si es texto plano, como CSV.
+- **Mapeo**: se ofrecen solo campos activos no bloqueados y editables por el rol (`puede_editar_campo`); el servidor vuelve a filtrar el mapeo recibido y rechaza campos duplicados. Los bloqueados (`id_registro`, fechas calculadas) nunca se importan: los recalcula el servidor. La sugerencia automática compara etiqueta y clave normalizadas (sin acentos ni signos); si el encabezado trae `(N.º X)` —formato de la exportación CSV— solo puede mapear al campo con ese número. Los campos nuevos se guardan igual que desde la tarjeta.
+- **Validación previa** en servidor (`importar_validar_todo`) para la vista previa: fechas `dd/mm/aaaa`, `dd-mm-aa`, `aaaa-mm-dd`, con hora o seriales de Excel → `Y-m-d`; opciones de lista/casillas sin distinguir mayúsculas ni acentos; números; largo máximo. Las filas con error se omiten y se informan; las que no tienen datos en los campos mapeados se cuentan como vacías. Hoy no hay campos obligatorios (`IMPORTAR_CAMPOS_OBLIGATORIOS = []`); si se agrega uno, alcanza con listar su clave allí.
+- **Importación** por lotes de 30 filas (`importar_procesar_lote`) usando `registro_crear_con_cambios()`: cada registro genera código `REG-`, historial de creación/cambios, recálculo de fechas y valores de campos nuevos, respetando permisos. El cliente itera hasta `finalizado` mostrando barra de progreso; al terminar el servidor guarda un flash de sesión con el resultado y el cliente recarga el panel para mostrar la notificación.
+- **Límites y seguridad**: 5 MB, 5000 filas y 200 columnas; extensión `.csv`, `.xlsx` o `.xls`; el archivo se valida también por firma (ZIP/OLE) y nunca se guarda en `public/`. Todos los textos provenientes del archivo se renderizan con `textContent` o escape HTML para evitar XSS. Para `.xlsx` se requiere la extensión `zip` de PHP.
+
 ## Cambios de la versión 1.0.1 (aplicados en esta sesión)
 
 - **Panel**: toolbar ordenado a `Exportar CSV | Exportar MySQL | Columnas | Nuevo registro`.

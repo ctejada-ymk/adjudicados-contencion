@@ -183,6 +183,12 @@ require __DIR__ . '/../views/header.php';
         <a href="/panel.php?<?= e(http_build_query(array_merge($filtros_qs, ['vista' => 'calendario', 'cal_campo' => $cal_campo, 'mes' => $mes]))) ?>" class="vista-btn<?= $vista === 'calendario' ? ' vista-activa' : '' ?>">Calendario</a>
       </div>
       <div class="flex flex-wrap items-center gap-2">
+        <?php if (puede_editar_algo($u)): ?>
+        <button type="button" id="btn-importar" class="cta-sec h-10 gap-1.5 px-4 text-[13px]">
+          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4l4 4"/><path d="M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/></svg>
+          Importar
+        </button>
+        <?php endif; ?>
         <a href="/exportar.php?<?= e(http_build_query(array_merge(['tipo' => 'csv'], $filtros_qs))) ?>" class="cta-sec h-10 px-4 text-[13px]">Exportar CSV</a>
         <?php if (es_admin($u)): ?>
         <a href="/exportar.php?<?= e(http_build_query(array_merge(['tipo' => 'sql'], $filtros_qs))) ?>" class="cta-sec h-10 px-4 text-[13px]">Exportar MySQL</a>
@@ -479,6 +485,99 @@ require __DIR__ . '/../views/header.php';
     <div id="modal-body" class="pointer-events-auto relative w-full max-w-5xl"></div>
   </div>
 </div>
+
+<?php if (puede_editar_algo($u)): ?>
+<!-- ===================== MODAL IMPORTAR ===================== -->
+<div id="imp-modal" class="fixed inset-0 z-[85] hidden" role="dialog" aria-modal="true" aria-labelledby="imp-titulo">
+  <div id="imp-fondo" class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
+  <div class="pointer-events-none absolute inset-0 flex items-center justify-center p-3 md:p-6">
+    <div class="pointer-events-auto flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-white/10 bg-grafito shadow-[0_30px_80px_-20px_rgba(0,0,0,0.85)]">
+      <!-- Cabecera fija -->
+      <div class="flex flex-shrink-0 items-start justify-between gap-4 border-b border-white/10 bg-grafito px-5 py-4">
+        <div class="min-w-0">
+          <h3 id="imp-titulo" class="text-lg font-semibold tracking-tight">Importar registros</h3>
+          <p id="imp-paso-texto" class="mt-0.5 text-xs text-white/50">Paso 1 de 3 · Subí un archivo CSV o Excel</p>
+        </div>
+        <button type="button" id="imp-cerrar" class="icono-btn shrink-0" aria-label="Cerrar importación">
+          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+      </div>
+      <!-- Indicador de pasos -->
+      <div class="flex flex-shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-white/5 bg-carbon/40 px-5 py-2.5 text-[11px] font-medium">
+        <span class="flex items-center gap-1.5 text-white/40" data-imp-ind="1">
+          <span class="flex h-5 w-5 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[10px]">1</span> Archivo
+        </span>
+        <span class="flex items-center gap-1.5 text-white/40" data-imp-ind="2">
+          <span class="flex h-5 w-5 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[10px]">2</span> Columnas
+        </span>
+        <span class="flex items-center gap-1.5 text-white/40" data-imp-ind="3">
+          <span class="flex h-5 w-5 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[10px]">3</span> Vista previa e importación
+        </span>
+      </div>
+      <!-- Cuerpo scrolleable -->
+      <div id="imp-cuerpo" class="modal-cuerpo min-h-0 flex-1 overflow-y-auto p-5">
+        <section data-imp-panel="1" class="space-y-4">
+          <div id="imp-drop" class="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-white/15 bg-white/[0.02] px-6 py-10 text-center transition duration-200 hover:border-acento/60 hover:bg-acento/[0.04]">
+            <svg viewBox="0 0 24 24" class="h-10 w-10 text-acento/80" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L8 8m4-4l4 4"/><path d="M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2"/></svg>
+            <p class="mt-3 text-sm font-medium text-white/90">Arrastrá tu archivo acá o hacé clic para elegirlo</p>
+            <p class="mt-1 text-xs text-white/45">Formatos aceptados: .csv, .xlsx y .xls · hasta 5 MB</p>
+            <button type="button" id="imp-elegir" class="cta-sec mt-4 h-10 px-4 text-[13px]">Elegir archivo</button>
+          </div>
+          <input type="file" id="imp-file" class="hidden" accept=".csv,.xlsx,.xls,text/csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+          <div id="imp-analizando" class="hidden items-center gap-3 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white/75">
+            <svg class="h-4 w-4 animate-spin text-acento" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+            <span>Leyendo el archivo…</span>
+          </div>
+          <div id="imp-error-1" class="hidden rounded-md border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"></div>
+          <p class="text-xs text-white/45">La primera fila del archivo se toma como encabezados de columna. Si tu archivo no tiene encabezados, agregalos antes de importar.</p>
+        </section>
+
+        <section data-imp-panel="2" class="hidden space-y-4">
+          <div id="imp-resumen-archivo" class="rounded-md border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white/75"></div>
+          <div id="imp-aviso-mapeo" class="hidden rounded-md border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200"></div>
+          <div class="overflow-hidden rounded-lg border border-white/10">
+            <table class="w-full text-left text-sm">
+              <thead class="bg-white/[0.04] text-[11px] uppercase tracking-wide text-white/50">
+                <tr>
+                  <th class="px-4 py-2.5 font-medium">Columna del archivo</th>
+                  <th class="w-[45%] px-4 py-2.5 font-medium">Campo de la base de datos</th>
+                </tr>
+              </thead>
+              <tbody id="imp-mapeo" class="divide-y divide-white/5"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section data-imp-panel="3" class="hidden space-y-4">
+          <div id="imp-validando" class="hidden items-center gap-3 rounded-lg border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white/75">
+            <svg class="h-4 w-4 animate-spin text-acento" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity=".25" stroke-width="3"/><path d="M21 12a9 9 0 00-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+            <span>Validando filas y armando la vista previa…</span>
+          </div>
+          <div id="imp-preview" class="space-y-4"></div>
+          <div id="imp-progreso" class="hidden rounded-lg border border-white/10 bg-white/[0.03] p-4">
+            <div class="flex items-center justify-between gap-3 text-xs">
+              <span id="imp-progreso-texto" class="text-white/75">Importando registros…</span>
+              <span id="imp-progreso-pct" class="font-semibold text-acentoClaro">0%</span>
+            </div>
+            <div class="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
+              <div id="imp-progreso-barra" class="h-full rounded-full bg-acento transition-[width] duration-300" style="width:0%"></div>
+            </div>
+            <p id="imp-progreso-nota" class="mt-2 text-[11px] text-white/45">No cierres esta ventana hasta que termine la importación.</p>
+          </div>
+        </section>
+      </div>
+      <!-- Pie fijo -->
+      <div class="flex flex-shrink-0 items-center justify-between gap-2 border-t border-white/10 bg-grafito px-5 py-4">
+        <button type="button" id="imp-atras" class="cta-sec hidden h-10 px-4 text-[13px]">Atrás</button>
+        <div class="ml-auto flex items-center gap-2">
+          <button type="button" id="imp-cancelar" class="cta-sec h-10 px-4 text-[13px]">Cancelar</button>
+          <button type="button" id="imp-siguiente" class="cta hidden h-10 px-4 text-[13px]">Continuar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<?php endif; ?>
 
 <?php require __DIR__ . '/../views/tarjeta_guardia.php'; ?>
 <script>
@@ -921,6 +1020,599 @@ require __DIR__ . '/../views/header.php';
     window.abrirTarjeta(abrir, false);
   } else if (params.get('nuevo') === '1') {
     window.abrirTarjetaNuevo(false);
+  }
+
+  // ---------- Importación CSV / XLSX / XLS ----------
+  const impModal = document.getElementById('imp-modal');
+  if (impModal) {
+    const impFile = document.getElementById('imp-file');
+    const impDrop = document.getElementById('imp-drop');
+    const impCuerpo = document.getElementById('imp-cuerpo');
+    const impPasoTexto = document.getElementById('imp-paso-texto');
+    const impAtras = document.getElementById('imp-atras');
+    const impCancelar = document.getElementById('imp-cancelar');
+    const impSiguiente = document.getElementById('imp-siguiente');
+    const impCerrar = document.getElementById('imp-cerrar');
+    const impMapeo = document.getElementById('imp-mapeo');
+    const impAvisoMapeo = document.getElementById('imp-aviso-mapeo');
+    const impResumenArchivo = document.getElementById('imp-resumen-archivo');
+    const impError1 = document.getElementById('imp-error-1');
+    const impAnalizando = document.getElementById('imp-analizando');
+    const impValidando = document.getElementById('imp-validando');
+    const impPreview = document.getElementById('imp-preview');
+    const impProgreso = document.getElementById('imp-progreso');
+    const impProgresoTexto = document.getElementById('imp-progreso-texto');
+    const impProgresoPct = document.getElementById('imp-progreso-pct');
+    const impProgresoBarra = document.getElementById('imp-progreso-barra');
+    const impProgresoNota = document.getElementById('imp-progreso-nota');
+    const impMapaCampos = new Map();
+    const impPasoTextos = {
+      1: 'Paso 1 de 3 · Subí un archivo CSV o Excel',
+      2: 'Paso 2 de 3 · Emparejá las columnas con los campos de la base',
+      3: 'Paso 3 de 3 · Revisá la vista previa y confirmá la importación',
+    };
+    const impState = {
+      paso: 1, token: null, archivo: '', formato: '', total: 0,
+      columnas: [], campos: [], mapeo: [], avisosArchivo: [], validacion: null,
+      importando: false, procesando: false, falloImport: false,
+      siguiente: 0, insertados: 0, errores: 0, vacias: 0,
+    };
+
+    const impEsc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
+      { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+    ));
+
+    const impMostrar = (el, visible, display = 'block') => {
+      if (!el) return;
+      if (visible) { el.classList.remove('hidden'); el.classList.add(display); }
+      else { el.classList.add('hidden'); el.classList.remove(display); }
+    };
+
+    const impDestino = () => {
+      const p = new URLSearchParams(window.location.search);
+      p.delete('abrir');
+      p.delete('nuevo');
+      const qs = p.toString();
+      return panelBase + (qs ? '?' + qs : '');
+    };
+
+    const impPost = async (fd) => {
+      fd.append('csrf', csrf);
+      let resp;
+      try {
+        resp = await fetch('/importar.php', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch' } });
+      } catch (err) {
+        throw new Error('No se pudo conectar con el servidor. Revisá tu conexión e intentá de nuevo.');
+      }
+      let data = null;
+      try { data = await resp.json(); } catch (err) { data = null; }
+      if (!data || typeof data !== 'object') {
+        throw new Error('El servidor devolvió una respuesta inesperada (HTTP ' + resp.status + ').');
+      }
+      if (!data.ok) throw new Error(data.msg || 'No se pudo completar la operación.');
+      return data;
+    };
+
+    const impMapeoInfo = () => {
+      const vistos = new Map();
+      let asignados = 0;
+      impState.mapeo.forEach((clave) => {
+        if (!clave) return;
+        asignados++;
+        vistos.set(clave, (vistos.get(clave) || 0) + 1);
+      });
+      let dup = '';
+      for (const [clave, n] of vistos) {
+        if (n > 1) { dup = clave; break; }
+      }
+      return { asignados, dup };
+    };
+
+    const impActualizarIndicadores = () => {
+      impModal.querySelectorAll('[data-imp-ind]').forEach((el) => {
+        const n = Number(el.dataset.impInd);
+        const dot = el.querySelector('span');
+        const activo = n === impState.paso;
+        const hecho = n < impState.paso;
+        el.classList.toggle('text-white', activo);
+        el.classList.toggle('text-white/40', !activo && !hecho);
+        el.classList.toggle('text-emerald-300', hecho);
+        if (dot) {
+          dot.className = 'flex h-5 w-5 items-center justify-center rounded-full border text-[10px] ' + (
+            activo ? 'border-acento bg-acento font-semibold text-carbon'
+              : hecho ? 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300'
+                : 'border-white/15 bg-white/5 text-white/50'
+          );
+        }
+      });
+    };
+
+    const impActualizarPie = () => {
+      if (impState.importando) {
+        impAtras.classList.add('hidden');
+        impSiguiente.classList.add('hidden');
+        impCancelar.disabled = true;
+        impCerrar.disabled = true;
+        impCerrar.classList.add('opacity-40', 'cursor-not-allowed');
+        return;
+      }
+      impCerrar.disabled = false;
+      impCerrar.classList.remove('opacity-40', 'cursor-not-allowed');
+      impCancelar.disabled = false;
+      impCancelar.textContent = (impState.paso === 3 && impState.insertados > 0) ? 'Cerrar' : 'Cancelar';
+      impAtras.classList.toggle('hidden', impState.paso === 1);
+      impAtras.disabled = impState.procesando || impState.insertados > 0;
+      if (impState.paso === 1) {
+        impSiguiente.classList.add('hidden');
+        return;
+      }
+      impSiguiente.classList.remove('hidden');
+      if (impState.paso === 2) {
+        const info = impMapeoInfo();
+        impSiguiente.textContent = 'Continuar';
+        impSiguiente.disabled = impState.procesando || info.asignados === 0 || info.dup !== '';
+      } else {
+        const hay = impState.validacion && Number(impState.validacion.validas || 0) > 0;
+        impSiguiente.textContent = impState.falloImport ? 'Reintentar importación' : 'Confirmar importación';
+        impSiguiente.disabled = impState.procesando || !hay;
+      }
+    };
+
+    const impSetPaso = (paso) => {
+      impState.paso = paso;
+      impModal.querySelectorAll('[data-imp-panel]').forEach((sec) => {
+        sec.classList.toggle('hidden', Number(sec.dataset.impPanel) !== paso);
+      });
+      impPasoTexto.textContent = impPasoTextos[paso];
+      impActualizarIndicadores();
+      impCuerpo.scrollTop = 0;
+      impActualizarPie();
+    };
+
+    const impCancelarToken = () => {
+      const tk = impState.token;
+      if (!tk) return;
+      const fd = new FormData();
+      fd.append('accion', 'cancelar');
+      fd.append('token', tk);
+      impPost(fd).catch(() => {});
+    };
+
+    const impLimpiarEstado = () => {
+      impState.token = null;
+      impState.archivo = '';
+      impState.formato = '';
+      impState.total = 0;
+      impState.columnas = [];
+      impState.campos = [];
+      impState.mapeo = [];
+      impState.avisosArchivo = [];
+      impState.validacion = null;
+      impState.importando = false;
+      impState.procesando = false;
+      impState.falloImport = false;
+      impState.siguiente = 0;
+      impState.insertados = 0;
+      impState.errores = 0;
+      impState.vacias = 0;
+      impFile.value = '';
+      impDrop.classList.remove('hidden');
+      impMostrar(impAnalizando, false, 'flex');
+      impError1.classList.add('hidden');
+      impError1.textContent = '';
+      impAvisoMapeo.classList.add('hidden');
+      impAvisoMapeo.textContent = '';
+      impMapeo.innerHTML = '';
+      impResumenArchivo.textContent = '';
+      impPreview.innerHTML = '';
+      impMostrar(impValidando, false, 'flex');
+      impProgreso.classList.add('hidden');
+      impProgresoBarra.style.width = '0%';
+      impProgresoPct.textContent = '0%';
+      impProgresoTexto.textContent = 'Importando registros…';
+      impProgresoNota.className = 'mt-2 text-[11px] text-white/45';
+      impProgresoNota.textContent = 'No cierres esta ventana hasta que termine la importación.';
+    };
+
+    const impCerrarModal = () => {
+      if (impState.importando) return;
+      const teniaParcial = impState.paso === 3 && impState.insertados > 0;
+      impCancelarToken();
+      impLimpiarEstado();
+      impModal.classList.add('hidden');
+      bloquearScrollFondo(false);
+      if (teniaParcial) window.location.href = impDestino();
+    };
+
+    const impAbrirModal = () => {
+      impLimpiarEstado();
+      impSetPaso(1);
+      impModal.classList.remove('hidden');
+      bloquearScrollFondo(true);
+    };
+
+    const impValidarMapeoUI = (mostrarAvisos) => {
+      const info = impMapeoInfo();
+      let msg = '';
+      let tipo = '';
+      if (info.dup) {
+        const campo = impMapaCampos.get(info.dup);
+        msg = 'El campo «' + (campo ? (campo.etiqueta_ui || campo.etiqueta) : info.dup) + '» está asignado a más de una columna. Dejá una sola columna para cada campo o elegí «No importar / Ignorar» en la otra.';
+        tipo = 'error';
+      } else if (info.asignados === 0) {
+        msg = 'Asigná al menos un campo de la base de datos a una columna del archivo para continuar.';
+        tipo = 'error';
+      } else if (mostrarAvisos && impState.avisosArchivo.length) {
+        msg = impState.avisosArchivo.join(' ');
+        tipo = 'warn';
+      }
+      if (!msg) {
+        impAvisoMapeo.classList.add('hidden');
+        impAvisoMapeo.textContent = '';
+      } else {
+        impAvisoMapeo.textContent = msg;
+        impAvisoMapeo.className = 'rounded-md border px-4 py-3 text-sm ' + (
+          tipo === 'error'
+            ? 'border-rose-400/40 bg-rose-500/10 text-rose-200'
+            : 'border-amber-400/40 bg-amber-500/10 text-amber-200'
+        );
+      }
+      impActualizarPie();
+    };
+
+    const impRenderMapeo = () => {
+      impMapaCampos.clear();
+      impState.campos.forEach((c) => impMapaCampos.set(c.clave, c));
+      impResumenArchivo.innerHTML = 'Archivo: <strong class="font-semibold text-white/90">' + impEsc(impState.archivo)
+        + '</strong> · Formato: <strong class="font-semibold text-white/90">' + impEsc(impState.formato)
+        + '</strong> · ' + impState.total + ' fila' + (impState.total === 1 ? '' : 's') + ' con datos · '
+        + impState.columnas.length + ' columna' + (impState.columnas.length === 1 ? '' : 's') + '.';
+
+      const grupos = [];
+      const gruposMap = new Map();
+      impState.campos.forEach((c) => {
+        const g = c.grupo_label || 'Otros';
+        if (!gruposMap.has(g)) { gruposMap.set(g, []); grupos.push(g); }
+        gruposMap.get(g).push(c);
+      });
+
+      impMapeo.innerHTML = '';
+      const frag = document.createDocumentFragment();
+      impState.columnas.forEach((col, i) => {
+        const tr = document.createElement('tr');
+        tr.className = 'align-top';
+        const td1 = document.createElement('td');
+        td1.className = 'px-4 py-3';
+        const nombre = document.createElement('div');
+        nombre.className = 'break-words font-medium text-white/90';
+        nombre.textContent = col.nombre;
+        td1.appendChild(nombre);
+        if (col.ejemplo) {
+          const ej = document.createElement('div');
+          ej.className = 'mt-0.5 truncate text-xs text-white/45';
+          ej.title = col.ejemplo;
+          ej.textContent = 'Ej.: ' + col.ejemplo;
+          td1.appendChild(ej);
+        }
+        const td2 = document.createElement('td');
+        td2.className = 'px-4 py-3';
+        const sel = document.createElement('select');
+        sel.className = 'campo !mt-0 w-full !py-2 text-sm';
+        sel.dataset.impCol = String(i);
+        const opt0 = document.createElement('option');
+        opt0.value = '';
+        opt0.textContent = 'No importar / Ignorar';
+        sel.appendChild(opt0);
+        grupos.forEach((g) => {
+          const og = document.createElement('optgroup');
+          og.label = g;
+          gruposMap.get(g).forEach((c) => {
+            const op = document.createElement('option');
+            op.value = c.clave;
+            op.textContent = c.etiqueta_ui || c.etiqueta;
+            if (c.clave === (impState.mapeo[i] || '')) op.selected = true;
+            og.appendChild(op);
+          });
+          sel.appendChild(og);
+        });
+        sel.addEventListener('change', () => {
+          impState.mapeo[i] = sel.value;
+          impState.validacion = null;
+          impValidarMapeoUI(false);
+        });
+        td2.appendChild(sel);
+        tr.appendChild(td1);
+        tr.appendChild(td2);
+        frag.appendChild(tr);
+      });
+      impMapeo.appendChild(frag);
+      impValidarMapeoUI(true);
+    };
+
+    const impAnalizar = async (file) => {
+      impError1.classList.add('hidden');
+      impError1.textContent = '';
+      const ext = (file.name.match(/\.[^.]+$/) || [''])[0].toLowerCase();
+      if (!['.csv', '.xlsx', '.xls'].includes(ext)) {
+        impError1.textContent = 'Formato no permitido. Elegí un archivo .csv, .xlsx o .xls.';
+        impError1.classList.remove('hidden');
+        return;
+      }
+      if (file.size <= 0) {
+        impError1.textContent = 'El archivo está vacío.';
+        impError1.classList.remove('hidden');
+        return;
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        impError1.textContent = 'El archivo supera el tamaño máximo de 5 MB.';
+        impError1.classList.remove('hidden');
+        return;
+      }
+      impFile.value = '';
+      impCancelarToken();
+      impState.token = null;
+      impDrop.classList.add('hidden');
+      impMostrar(impAnalizando, true, 'flex');
+      const fd = new FormData();
+      fd.append('accion', 'analizar');
+      fd.append('archivo', file);
+      try {
+        const data = await impPost(fd);
+        impState.token = data.token;
+        impState.archivo = data.archivo || file.name;
+        impState.formato = data.formato || '';
+        impState.total = Number(data.total_filas || 0);
+        impState.columnas = Array.isArray(data.columnas) ? data.columnas : [];
+        impState.campos = Array.isArray(data.campos) ? data.campos : [];
+        impState.mapeo = (Array.isArray(data.mapeo_sugerido) ? data.mapeo_sugerido : []).map((v) => v || '');
+        while (impState.mapeo.length < impState.columnas.length) impState.mapeo.push('');
+        impState.avisosArchivo = Array.isArray(data.avisos) ? data.avisos : [];
+        impState.validacion = null;
+        impState.procesando = false;
+        impState.falloImport = false;
+        impState.insertados = 0;
+        impState.errores = 0;
+        impState.vacias = 0;
+        impState.siguiente = 0;
+        impMostrar(impAnalizando, false, 'flex');
+        impDrop.classList.remove('hidden');
+        impRenderMapeo();
+        impSetPaso(2);
+      } catch (err) {
+        impMostrar(impAnalizando, false, 'flex');
+        impDrop.classList.remove('hidden');
+        impError1.textContent = err.message || 'No se pudo leer el archivo.';
+        impError1.classList.remove('hidden');
+      }
+    };
+
+    const impRenderPreview = () => {
+      const v = impState.validacion;
+      if (!v) { impPreview.innerHTML = ''; return; }
+      const validas = Number(v.validas || 0);
+      const total = Number(v.total || 0);
+      const invalidas = Number(v.invalidas || 0);
+      const vacias = Number(v.vacias || 0);
+      const cards = [
+        { label: 'Filas en el archivo', valor: total, clase: 'text-white' },
+        { label: 'Se importarán', valor: validas, clase: 'text-emerald-300' },
+        { label: 'Con errores', valor: invalidas, clase: invalidas > 0 ? 'text-rose-300' : 'text-white/50' },
+        { label: 'Sin datos', valor: vacias, clase: vacias > 0 ? 'text-amber-300' : 'text-white/50' },
+      ];
+      let html = '<div class="grid grid-cols-2 gap-3 sm:grid-cols-4">' + cards.map((c) =>
+        '<div class="rounded-lg border border-white/10 bg-white/[0.03] px-4 py-3">'
+        + '<div class="text-[11px] uppercase tracking-wide text-white/45">' + impEsc(c.label) + '</div>'
+        + '<div class="mt-1 text-2xl font-semibold ' + c.clase + '">' + impEsc(c.valor) + '</div></div>'
+      ).join('') + '</div>';
+
+      const faltan = Array.isArray(v.obligatorios_faltantes) ? v.obligatorios_faltantes : [];
+      if (faltan.length) {
+        html += '<div class="rounded-md border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200"><strong>Faltan campos obligatorios:</strong> '
+          + faltan.map(impEsc).join(', ') + '. Volvé atrás y asignalos antes de importar.</div>';
+      }
+      if (validas === 0) {
+        html += '<div class="rounded-md border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200">No hay filas válidas para importar con este emparejamiento. Revisá los errores y volvé atrás para ajustar los campos.</div>';
+      }
+      const avisos = Array.isArray(v.avisos) ? v.avisos : [];
+      if (avisos.length) {
+        html += '<div class="rounded-md border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200"><ul class="list-inside list-disc space-y-0.5">'
+          + avisos.map((a) => '<li>' + impEsc(a) + '</li>').join('') + '</ul></div>';
+      }
+      const errores = Array.isArray(v.errores) ? v.errores : [];
+      if (errores.length) {
+        html += '<div class="rounded-lg border border-white/10"><div class="border-b border-white/5 bg-white/[0.03] px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-white/50">Primeros errores detectados</div>'
+          + '<div class="max-h-44 space-y-1.5 overflow-y-auto px-4 py-3 text-xs text-white/70">'
+          + errores.map((e) => '<div class="flex gap-2"><span class="shrink-0 font-semibold text-rose-300">Fila ' + impEsc(e.fila) + ':</span><span>' + impEsc(e.msg) + '</span></div>').join('')
+          + '</div></div>';
+      }
+      const muestra = Array.isArray(v.muestra) ? v.muestra : [];
+      if (muestra.length) {
+        const etiquetas = [];
+        muestra.forEach((m) => (m.valores || []).forEach((x) => {
+          if (!etiquetas.includes(x.etiqueta)) etiquetas.push(x.etiqueta);
+        }));
+        html += '<div class="rounded-lg border border-white/10"><div class="border-b border-white/5 bg-white/[0.03] px-4 py-2.5 text-xs font-semibold uppercase tracking-wide text-white/50">Vista previa de las primeras filas</div>'
+          + '<div class="overflow-x-auto"><table class="w-full text-left text-xs"><thead class="bg-white/[0.02] text-white/50"><tr>'
+          + '<th class="whitespace-nowrap px-3 py-2 font-medium">Fila</th>'
+          + etiquetas.map((et) => '<th class="whitespace-nowrap px-3 py-2 font-medium">' + impEsc(et) + '</th>').join('')
+          + '</tr></thead><tbody class="divide-y divide-white/5">'
+          + muestra.map((m) => {
+            const mapa = new Map();
+            (m.valores || []).forEach((x) => mapa.set(x.etiqueta, x.valor));
+            return '<tr><td class="whitespace-nowrap px-3 py-2 text-white/50">' + impEsc(m.fila) + '</td>'
+              + etiquetas.map((et) => {
+                const val = mapa.has(et) ? String(mapa.get(et)) : '—';
+                return '<td class="max-w-[240px] truncate px-3 py-2 text-white/80" title="' + impEsc(val) + '">' + impEsc(val) + '</td>';
+              }).join('') + '</tr>';
+          }).join('')
+          + '</tbody></table></div></div>';
+      }
+      impPreview.innerHTML = html;
+      impPreview.classList.remove('hidden');
+    };
+
+    const impValidar = async () => {
+      const info = impMapeoInfo();
+      if (info.asignados === 0 || info.dup) return;
+      impState.validacion = null;
+      impState.procesando = true;
+      impState.falloImport = false;
+      impPreview.innerHTML = '';
+      impPreview.classList.add('hidden');
+      impProgreso.classList.add('hidden');
+      impMostrar(impValidando, true, 'flex');
+      impSetPaso(3);
+      const fd = new FormData();
+      fd.append('accion', 'validar');
+      fd.append('token', impState.token);
+      fd.append('mapeo', JSON.stringify(impState.mapeo));
+      try {
+        const data = await impPost(fd);
+        impState.validacion = data;
+        impState.procesando = false;
+        impMostrar(impValidando, false, 'flex');
+        impRenderPreview();
+        impActualizarPie();
+      } catch (err) {
+        impState.procesando = false;
+        impMostrar(impValidando, false, 'flex');
+        impSetPaso(2);
+        impAvisoMapeo.textContent = err.message || 'No se pudo validar la importación.';
+        impAvisoMapeo.className = 'rounded-md border border-rose-400/40 bg-rose-500/10 px-4 py-3 text-sm text-rose-200';
+        impActualizarPie();
+      }
+    };
+
+    const impImportar = async () => {
+      if (impState.importando || impState.procesando) return;
+      if (!impState.validacion || Number(impState.validacion.validas || 0) <= 0) return;
+      impState.importando = true;
+      impState.falloImport = false;
+      impState.siguiente = 0;
+      impState.insertados = 0;
+      impState.errores = 0;
+      impState.vacias = 0;
+      impPreview.classList.add('hidden');
+      impProgreso.classList.remove('hidden');
+      impProgresoNota.className = 'mt-2 text-[11px] text-white/45';
+      impProgresoNota.textContent = 'No cierres esta ventana hasta que termine la importación.';
+      impProgresoBarra.style.width = '0%';
+      impProgresoPct.textContent = '0%';
+      impProgresoTexto.textContent = 'Importando registros…';
+      impActualizarPie();
+      let fallo = '';
+      try {
+        while (true) {
+          const fd = new FormData();
+          fd.append('accion', 'importar');
+          fd.append('token', impState.token);
+          fd.append('mapeo', JSON.stringify(impState.mapeo));
+          const data = await impPost(fd);
+          const total = Math.max(1, Number(data.total || impState.total || 1));
+          const sig = Number(data.siguiente || 0);
+          impState.siguiente = sig;
+          impState.total = total;
+          impState.insertados = Number(data.insertados || 0);
+          impState.errores = Number(data.errores || 0);
+          impState.vacias = Number(data.vacias || 0);
+          const pct = Math.max(0, Math.min(100, Math.round((sig / total) * 100)));
+          impProgresoBarra.style.width = pct + '%';
+          impProgresoPct.textContent = pct + '%';
+          impProgresoTexto.textContent = 'Importando registros… ' + sig + ' de ' + total + ' filas procesadas (' + impState.insertados + ' creados)';
+          if (data.finalizado) {
+            impState.token = null;
+            break;
+          }
+        }
+        impProgresoBarra.style.width = '100%';
+        impProgresoPct.textContent = '100%';
+        impProgresoTexto.textContent = 'Importación finalizada. Actualizando el panel…';
+        impProgresoNota.textContent = 'Se importaron ' + impState.insertados + ' registro' + (impState.insertados === 1 ? '' : 's')
+          + (impState.errores > 0 ? ' · ' + impState.errores + ' fila' + (impState.errores === 1 ? '' : 's') + ' con errores' : '') + '.';
+        impState.importando = false;
+        await new Promise((r) => setTimeout(r, 450));
+        window.location.href = impDestino();
+        return;
+      } catch (err) {
+        fallo = err && err.message ? err.message : 'No se pudo completar la importación.';
+      }
+      impState.importando = false;
+      impState.falloImport = true;
+      impProgresoTexto.textContent = 'La importación se detuvo antes de terminar.';
+      impProgresoNota.className = 'mt-2 text-[11px] text-rose-300';
+      impProgresoNota.textContent = fallo + (impState.insertados > 0
+        ? ' Se importaron ' + impState.insertados + ' registros hasta el momento; podés reintentar o cerrar y recargar el panel.'
+        : '');
+      impActualizarPie();
+    };
+
+    const btnImportar = document.getElementById('btn-importar');
+    if (btnImportar) btnImportar.addEventListener('click', impAbrirModal);
+
+    impFile.addEventListener('change', () => {
+      const f = impFile.files && impFile.files[0];
+      if (f) impAnalizar(f);
+    });
+    impDrop.addEventListener('click', () => {
+      if (!impState.importando) impFile.click();
+    });
+    ['dragenter', 'dragover'].forEach((ev) => impDrop.addEventListener(ev, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      impDrop.classList.add('border-acento', 'bg-acento/10');
+    }));
+    ['dragleave', 'drop'].forEach((ev) => impDrop.addEventListener(ev, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      impDrop.classList.remove('border-acento', 'bg-acento/10');
+    }));
+    impDrop.addEventListener('drop', (e) => {
+      const files = e.dataTransfer && e.dataTransfer.files;
+      if (files && files.length) impAnalizar(files[0]);
+    });
+    window.addEventListener('dragover', (e) => {
+      if (!impModal.classList.contains('hidden')) e.preventDefault();
+    });
+    window.addEventListener('drop', (e) => {
+      if (!impModal.classList.contains('hidden')) e.preventDefault();
+    });
+
+    impAtras.addEventListener('click', () => {
+      if (impState.importando || impState.procesando) return;
+      if (impState.paso === 3) {
+        if (impState.insertados > 0) return;
+        impState.validacion = null;
+        impState.falloImport = false;
+        impState.errores = 0;
+        impState.vacias = 0;
+        impPreview.innerHTML = '';
+        impProgreso.classList.add('hidden');
+        impSetPaso(2);
+      } else if (impState.paso === 2) {
+        impCancelarToken();
+        impLimpiarEstado();
+        impSetPaso(1);
+      }
+    });
+    impSiguiente.addEventListener('click', () => {
+      if (impState.importando || impState.procesando) return;
+      if (impState.paso === 2) impValidar();
+      else if (impState.paso === 3) impImportar();
+    });
+    impCancelar.addEventListener('click', impCerrarModal);
+    impCerrar.addEventListener('click', impCerrarModal);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !impModal.classList.contains('hidden')) {
+        if (impState.importando) return;
+        impCerrarModal();
+      }
+    });
+    window.addEventListener('beforeunload', (e) => {
+      if (impState.importando) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
   }
 })();
 </script>

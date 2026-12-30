@@ -35,5 +35,7 @@ require_once __DIR__ . '/preferencias.php';
 require_once __DIR__ . '/campos_panel.php';
 require_once __DIR__ . '/consultas.php';
 require_once __DIR__ . '/registros.php';
+require_once __DIR__ . '/importar.php';
+require_once __DIR__ . '/importar_lectores.php';
 require_once __DIR__ . '/formulario.php';
 require_once __DIR__ . '/novedades.php';
