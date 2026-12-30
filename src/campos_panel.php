@@ -428,7 +428,7 @@ function campo_panel_reordenar(PDO $pdo, array $ids, string $grupo): array
     $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($i) => $i > 0)));
     if (!$ids) return ['ok' => false, 'msg' => 'No se recibieron campos para reordenar.'];
 
-    $st = $pdo->prepare("SELECT id FROM campos_panel WHERE activo = 1 AND grupo = ?");
+    $st = $pdo->prepare("SELECT id FROM campos_panel WHERE grupo = ?");
     $st->execute([$grupo]);
     $validos = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
     if (count($ids) !== count($validos) || array_diff($ids, $validos)) {
