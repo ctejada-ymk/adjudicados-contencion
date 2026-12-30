@@ -92,6 +92,7 @@ Todos los usuarios activos pueden comentar en cualquier registro. Al guardar, lo
 - [DECISIONES.md](DECISIONES.md) — decisiones técnicas y de producto.
 - [DEPLOY.md](DEPLOY.md) — despliegue en Hostinger, `.htaccess`, cron y verificación.
 - [NOTIFICACIONES.md](NOTIFICACIONES.md) — emails, cola de envío, SMTP y reintentos.
+- [IMPORTACION.md](IMPORTACION.md) — cómo importar CSV/Excel, reglas de cada campo y problemas frecuentes.
 - [NOVEDADES.md](NOVEDADES.md) — changelog visible en el sistema.
 - [AGENTS.md](AGENTS.md) — guía para agentes de IA que trabajen en el repo.
 
