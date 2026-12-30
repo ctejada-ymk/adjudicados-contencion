@@ -13,6 +13,7 @@ Sistema de registro y seguimiento de casos de **Adjudicación** (campos 1–23) 
 - **Columnas configurables**: encabezados con título clickeable para ordenar (`▲▼` tenue → `▲`/`▼` rojo → vuelve a `▲▼` y restaura el orden) y botón `⋮` para **Fijar a la izquierda / Fijar a la derecha / Desfijar**. Cajón simplificado a solo checkbox + reordenar con **arrastrar y soltar**. Sin columna "Abrir" ni contador de registros; toda la fila abre la tarjeta.
 - **Exportación CSV** y **exportación MySQL** (solo Administrador).
 - **Importación CSV / Excel**: botón **Importar** a la izquierda de **Exportar CSV** (para usuarios con permiso de edición) con modal de 3 pasos: archivo (`.csv`, `.xlsx`, `.xls`, arrastrar y soltar), mapeo automático/manual de columnas a campos de la base y vista previa con errores; importa por lotes con barra de progreso y aviso final. Respeta permisos y registra código e historial de cada registro. Guía en [IMPORTACION.md](IMPORTACION.md).
+- **Eliminación de varios registros** (solo Administrador): casillas en la tabla para marcar filas y borrarlas juntas. Ver [Eliminar registros](#eliminar-registros).
 - **Administración**: usuarios (aprobar, rechazar, crear, editar, eliminar), campos del panel (renombrar, agregar/eliminar campos nuevos y reordenar con **arrastrar y soltar**) y **Correo · diagnóstico** (SMTP cifrado en base, prueba de envío, últimos 30 correos, reintento de pendientes).
 - **Cuentas**: registro público con confirmación de email + aprobación del Administrador; recuperación de contraseña con enlace único; edición del perfil.
 - **Novedades**: `/novedades.php` muestra `NOVEDADES.md` renderizado.
@@ -85,6 +86,24 @@ Cambialas desde **Editar mi cuenta** (o desde **Administración → Ver usuarios
 | Espectador | `espectador` | Nada (solo lectura; puede comentar) |
 
 Todos los usuarios activos pueden comentar en cualquier registro. Al guardar, los campos que el rol no puede editar se ignoran y se muestran en solo lectura.
+
+## Eliminar registros
+
+Solo el **Administrador** puede eliminar. Hay dos formas:
+
+- **Uno solo:** abrir la tarjeta del registro y tocar **Eliminar**.
+- **Varios a la vez:** en la vista **Tabla**:
+  1. Marcar las casillas de las filas, o la del encabezado para seleccionar todas las visibles.
+  2. Revisar la cantidad seleccionada, que aparece junto a **Calendario**, y tocar **Eliminar**. **Quitar selección** desmarca todo.
+  3. Confirmar. El aviso muestra los códigos de los registros (los primeros 10, si son más).
+
+Tener en cuenta:
+
+- **La eliminación es definitiva**: también borra el historial y los comentarios, y no hay papelera. Antes de borrar muchos registros, conviene hacer una copia con **Exportar MySQL**.
+- Las filas que oculta la búsqueda por columna se desmarcan: solo se elimina lo que está a la vista.
+- Se pueden eliminar hasta 5000 registros por vez. Si algo falla, no se borra ninguno.
+
+El detalle técnico está en [DECISIONES.md](DECISIONES.md), sección 15.
 
 ## Documentación
 
