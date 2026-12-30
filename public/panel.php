@@ -474,8 +474,8 @@ require __DIR__ . '/../views/header.php';
 
 <!-- ===================== MODAL TARJETA ===================== -->
 <div id="modal" class="fixed inset-0 z-[80] hidden">
-  <div id="modal-fondo" class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-  <div id="modal-scroll" class="pointer-events-none absolute inset-0 flex items-start justify-center overflow-y-auto p-3 md:p-6">
+  <div id="modal-fondo" class="absolute inset-0 overflow-hidden bg-black/70 backdrop-blur-sm"></div>
+  <div id="modal-scroll" class="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden p-3 md:p-6">
     <div id="modal-body" class="pointer-events-auto relative w-full max-w-5xl"></div>
   </div>
 </div>
@@ -789,17 +789,33 @@ require __DIR__ . '/../views/header.php';
   }
 
   // ---------- Tarjeta (modal) ----------
+  // Bloquea el scroll del fondo sin perder las clases base del body del panel.
+  const bloquearScrollFondo = (bloquear) => {
+    if (bloquear) {
+      if (document.body.dataset.modalScrollLock !== '1') {
+        document.body.dataset.modalScrollLock = '1';
+        document.body.dataset.modalOverflowClass = document.body.classList.contains('overflow-hidden') ? '1' : '0';
+      }
+      document.body.classList.add('overflow-hidden');
+      document.body.style.overflow = 'hidden';
+    } else {
+      const teniaClase = document.body.dataset.modalOverflowClass === '1';
+      if (teniaClase) document.body.classList.add('overflow-hidden');
+      else document.body.classList.remove('overflow-hidden');
+      document.body.style.overflow = '';
+      delete document.body.dataset.modalScrollLock;
+      delete document.body.dataset.modalOverflowClass;
+    }
+  };
   const abrirModalDesdeUrl = async (url) => {
     const resp = await fetch(url, { headers: { 'X-Requested-With': 'fetch' } });
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
     modalBody.innerHTML = await resp.text();
     window.guardiaTarjeta.iniciar(modalBody);
     modal.classList.remove('hidden');
-    document.body.classList.add('overflow-hidden');
-    const sc = modal.querySelector('[data-scroll-modal]');
+    bloquearScrollFondo(true);
+    const sc = modal.querySelector('.modal-cuerpo');
     if (sc) sc.scrollTop = 0;
-    const modalScroll = document.getElementById('modal-scroll');
-    if (modalScroll) modalScroll.scrollTop = 0;
   };
   window.abrirTarjeta = async function (id, actualizarUrl = true) {
     try {
@@ -839,7 +855,7 @@ require __DIR__ . '/../views/header.php';
     if (!window.guardiaTarjeta.confirmarSalida()) return;
     modal.classList.add('hidden');
     modalBody.innerHTML = '';
-    document.body.classList.remove('overflow-hidden');
+    bloquearScrollFondo(false);
     const p = new URLSearchParams(window.location.search);
     const teniaAbierto = p.has('abrir') || p.has('nuevo');
     p.delete('abrir');

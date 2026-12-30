@@ -79,9 +79,9 @@ if (!$es_modal) {
     require __DIR__ . '/../views/header.php';
     echo '<section class="pantalla relative overflow-hidden bg-carbon px-4 py-8 md:px-6"><div class="orbe -right-24 top-0 h-96 w-96 bg-acento/10"></div><div class="relative mx-auto w-full max-w-5xl">';
 }
-?><div class="glass bg-grafito/95 shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)]" data-scroll-modal>
-  <!-- Cabecera (fija al hacer scroll) -->
-  <div class="sticky <?= $es_modal ? 'top-0' : 'top-[68px]' ?> z-30 flex flex-wrap items-start justify-between gap-4 rounded-t-lg border-b border-white/10 bg-grafito/95 px-5 py-5 backdrop-blur-md md:px-6">
+?><div class="glass flex max-h-[90vh] flex-col overflow-hidden rounded-lg bg-grafito shadow-[0_40px_120px_-20px_rgba(0,0,0,0.9)]" data-scroll-modal>
+  <!-- Cabecera fija (hija normal, no scrollea con el cuerpo) -->
+  <div class="z-20 flex shrink-0 flex-wrap items-start justify-between gap-4 border-b border-white/10 bg-grafito px-5 py-4 md:px-6">
     <div class="min-w-0">
       <p class="text-[11px] font-semibold uppercase tracking-[.22em] text-acentoClaro"><?= e($es_nuevo ? 'NUEVO REGISTRO' : $codigo) ?></p>
       <h2 class="mt-0.5 truncate text-xl font-semibold tracking-tight md:text-2xl"><?= e($es_nuevo ? 'Nuevo registro' : ($nombre !== '' ? $nombre : 'Registro sin nombre')) ?></h2>
@@ -109,6 +109,8 @@ if (!$es_modal) {
     </div>
   </div>
 
+  <!-- Cuerpo con scroll propio: formulario, historial y comentarios -->
+  <div class="modal-cuerpo min-h-0 flex-1 overflow-y-auto">
   <!-- Formulario de campos -->
   <form id="form-registro" method="post" action="/guardar_registro.php"<?= $borrador ? ' data-borrador="1"' : '' ?>>
     <?= csrf_campo() ?>
@@ -200,6 +202,7 @@ if (!$es_modal) {
     </section>
   </div>
   <?php endif; ?>
+  </div><!-- /.modal-cuerpo -->
 <?php
 echo '</div>';
 if (!$es_modal) {

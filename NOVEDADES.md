@@ -10,7 +10,7 @@ Registro de cambios del sistema **FADUA S.A. · Registos de Adjudicados y Conten
 - **Panel más limpio**: se eliminó la columna **Abrir** (toda la fila sigue abriendo la tarjeta), el contador de registros y el icono de hamburguesa del botón **Columnas**.
 - **Campos del panel**: se reemplazaron los botones ▲ ▼ por **arrastrar y soltar** para reordenar los campos.
 - **Correo**: se quitó el texto descriptivo del encabezado de la página.
-- **Tarjeta (popup)**: la cabecera con el código, nombre, fechas y botones queda **fija** al hacer scroll. En el historial, el nombre del usuario también se muestra en rojo.
+- **Tarjeta (popup)**: la cabecera con el código, nombre, fechas y botones queda **fija arriba** (con fondo sólido) y el scroll aparece únicamente dentro del cuerpo de la tarjeta, con la barra roja personalizada. Mientras el modal está abierto se bloquea el scroll del fondo. En el historial, el nombre del usuario también se muestra en rojo.
 - **Carga más prolija**: la página ya no muestra el diseño sin CSS al cargar (fondo oscuro inmediato y transición cuando Tailwind está listo).
 
 ## v1.0.4 · 30/12/2026

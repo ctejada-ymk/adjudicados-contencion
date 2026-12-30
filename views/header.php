@@ -71,6 +71,12 @@ if (!headers_sent()) {
     ::-webkit-scrollbar-thumb { background: #EF4444; border-radius: 999px; border: 2px solid #09090B; }
     ::-webkit-scrollbar-thumb:hover { background: #F87171; }
     input, select, textarea { color-scheme: dark; }
+    /* Scroll interno del modal/tarjeta con el acento rojo. */
+    .modal-cuerpo { scrollbar-width: thin; scrollbar-color: #EF4444 #09090B; overscroll-behavior: contain; }
+    .modal-cuerpo::-webkit-scrollbar { width: 10px; }
+    .modal-cuerpo::-webkit-scrollbar-track { background: #09090B; }
+    .modal-cuerpo::-webkit-scrollbar-thumb { background: #EF4444; border-radius: 999px; border: 2px solid #09090B; }
+    .modal-cuerpo::-webkit-scrollbar-thumb:hover { background: #F87171; }
     [hidden] { display: none !important; }
     .pantalla { animation: subir .7s cubic-bezier(.2,.7,.2,1) both; }
     @keyframes subir { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
