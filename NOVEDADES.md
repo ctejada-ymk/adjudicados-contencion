@@ -2,6 +2,15 @@
 
 Registro de cambios del sistema **FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta**. Se muestra dentro del sistema en **Novedades**.
 
+## v1.0.3 · 30/12/2026
+
+### Ajustes de interfaz
+
+- **Encabezados de columna**: los botones de orden (▲ ▼) y de fijado (◄ ►) ahora se muestran en una grilla de 2 columnas por 2 filas (▲▼ arriba, ◄ ► abajo).
+- **Cajón de columnas**: se reemplazaron los botones ▲ ▼ por **arrastrar y soltar** para reordenar las columnas.
+- **Tarjeta · Historial y Comentarios**: el Historial de eventos queda **arriba** de los Comentarios en una sola columna. Los textos de ambos pueden ocupar varias líneas.
+- **Colores del historial**: usuario, valor anterior y fecha en **negrita**; campo y valor nuevo en **rojo** (acento); el resto del texto en blanco normal.
+
 ## v1.0.2 · 30/12/2026
 
 ### Correcciones
