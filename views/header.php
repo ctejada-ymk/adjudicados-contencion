@@ -79,7 +79,13 @@ if (!headers_sent()) {
     .modal-cuerpo::-webkit-scrollbar-thumb:hover { background: #F87171; }
     /* Columnas fijadas de la tabla: gris apenas más claro que la tabla, opaco porque tapan a las que se desplazan. */
     #tabla-panel td.col-fija { background-color: #1B1B1D; box-shadow: inset 1px 0 0 #2C2C2F, inset -1px 0 0 #2C2C2F; }
-    #tabla-panel th.col-fija { background-color: #1F1F21; box-shadow: inset 1px 0 0 #2C2C2F, inset -1px 0 0 #2C2C2F; }
+    /* Bordes separados: con border-collapse asoma contenido por el borde de las celdas fijas. */
+    #tabla-panel tbody td { border-bottom: 1px solid rgba(255,255,255,.05); }
+    #tabla-panel thead th { background-color: #1F1F21; box-shadow: 0 -2px 0 #1F1F21; }
+    /* Las sombras extienden el fondo 2px para tapar lo que asoma por el redondeo de píxeles. */
+    #tabla-panel th[data-sel] { box-shadow: 0 -2px 0 #1F1F21, -2px 0 0 #1F1F21, 2px 0 0 #1F1F21; }
+    #tabla-panel td[data-sel] { box-shadow: -2px 0 0 #111113, 2px 0 0 #111113; }
+    #tabla-panel th.col-fija { background-color: #1F1F21; box-shadow: 0 -2px 0 #1F1F21, inset 1px 0 0 #2C2C2F, inset -1px 0 0 #2C2C2F; }
     #tabla-panel tbody tr:hover td.col-fija,
     #tabla-panel tbody tr:has([data-sel-fila]:checked) td.col-fija { background-color: #2E1D1F; }
     [hidden] { display: none !important; }

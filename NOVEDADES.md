@@ -2,6 +2,13 @@
 
 Registro de cambios del sistema **FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta**. Se muestra dentro del sistema en **Novedades**.
 
+## v1.0.10 · 30/12/2026
+
+### Encabezados fijos en la tabla
+
+- Al bajar por la tabla, los títulos de las columnas y los buscadores quedan siempre a la vista.
+- La fila de encabezados tiene el mismo gris que las columnas fijas.
+
 ## v1.0.9 · 30/12/2026
 
 ### Columnas fijas más visibles

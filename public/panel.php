@@ -235,20 +235,20 @@ require __DIR__ . '/../views/header.php';
   </div>
 
   <?php if ($vista === 'tabla'): ?>
-  <!-- TABLA -->
-  <div class="min-h-0 flex-1 overflow-auto px-4 pb-10 pt-4 md:px-6">
+  <!-- TABLA: se desplaza dentro de su propio recuadro para que los encabezados queden fijos -->
+  <div class="flex min-h-0 flex-1 flex-col overflow-auto px-4 pb-4 pt-4 md:px-6">
     <?php if (!$cols_tabla): ?>
       <div class="glass p-8 text-center text-sm text-white/60">No hay columnas visibles. Abrí <strong>Columnas</strong> y elegí al menos una.</div>
     <?php else: ?>
-    <div class="glass overflow-hidden">
-      <div class="overflow-auto">
-        <table id="tabla-panel" class="w-full border-collapse text-left text-[13px]"
+    <div class="glass flex min-h-0 flex-col overflow-hidden [@media(max-height:600px)]:min-h-[16rem]">
+      <div class="min-h-0 overflow-auto">
+        <table id="tabla-panel" class="w-full border-separate border-spacing-0 text-left text-[13px]"
           data-pin-izq="<?= e(json_encode(array_values(array_intersect($columnas_activas, $columnas_fijas)))) ?>"
           data-pin-der="<?= e(json_encode(array_values(array_intersect($columnas_activas, $columnas_fijas_der)))) ?>">
-          <thead class="sticky top-0 z-10 bg-grafito/95 backdrop-blur">
+          <thead class="sticky -top-px z-10">
             <tr>
               <?php if (es_admin($u)): ?>
-              <th data-sel class="sticky left-0 z-20 w-11 border-b border-white/10 bg-grafito p-0">
+              <th data-sel class="sticky -left-px z-20 w-11 border-b border-white/10 bg-grafito p-0">
                 <label class="flex cursor-pointer items-center justify-center px-3 py-2"><input type="checkbox" id="sel-todas" autocomplete="off" class="h-4 w-4 accent-acento" aria-label="Seleccionar todas las filas visibles" title="Seleccionar todas las filas visibles"></label>
               </th>
               <?php endif; ?>
@@ -273,7 +273,7 @@ require __DIR__ . '/../views/header.php';
               <?php endforeach; ?>
             </tr>
             <tr class="bg-white/[0.02]">
-              <?php if (es_admin($u)): ?><th data-sel class="sticky left-0 z-20 border-b border-white/5 bg-grafito"></th><?php endif; ?>
+              <?php if (es_admin($u)): ?><th data-sel class="sticky -left-px z-20 border-b border-white/5 bg-grafito"></th><?php endif; ?>
               <?php foreach ($cols_tabla as $c):
                 $cl = (string)$c['clave'];
                 $es_fija_izq = in_array($cl, $columnas_fijas, true);
@@ -294,9 +294,9 @@ require __DIR__ . '/../views/header.php';
               $rid = (int)$r['id'];
               $vn = $valores_nuevos[$rid] ?? [];
             ?>
-            <tr data-id="<?= $rid ?>" data-codigo="<?= e((string)$r['codigo']) ?>" class="cursor-pointer border-b border-white/5 transition hover:bg-acento/[0.06]">
+            <tr data-id="<?= $rid ?>" data-codigo="<?= e((string)$r['codigo']) ?>" class="cursor-pointer transition hover:bg-acento/[0.06]">
               <?php if (es_admin($u)): ?>
-              <td data-sel class="sticky left-0 z-[5] bg-grafito p-0">
+              <td data-sel class="sticky -left-px z-[5] bg-grafito p-0">
                 <label class="flex cursor-pointer items-center justify-center px-3 py-3"><input type="checkbox" data-sel-fila autocomplete="off" class="h-4 w-4 accent-acento" aria-label="Seleccionar <?= e((string)$r['codigo']) ?>"></label>
               </td>
               <?php endif; ?>
@@ -859,7 +859,8 @@ require __DIR__ . '/../views/header.php';
       });
       // La columna de selección (solo Administrador) siempre queda primera a la izquierda.
       const thSel = tabla.querySelector('thead tr:first-child th[data-sel]');
-      let offsetIzq = thSel ? thSel.getBoundingClientRect().width : 0;
+      // Se solapa 1px para que el redondeo de píxeles no deje ver lo que pasa por debajo.
+      let offsetIzq = (thSel ? thSel.getBoundingClientRect().width : 0) - 1;
       izq.forEach(cl => {
         const th = primerTh(cl);
         if (!th) return;
@@ -869,7 +870,7 @@ require __DIR__ . '/../views/header.php';
         });
         offsetIzq += ancho;
       });
-      let offsetDer = anchoAccion;
+      let offsetDer = anchoAccion - 1;
       [...der].reverse().forEach(cl => {
         const th = primerTh(cl);
         if (!th) return;
