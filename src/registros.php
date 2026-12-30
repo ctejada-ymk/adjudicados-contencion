@@ -120,18 +120,16 @@ function historial_frase(array $h): string
  */
 function historial_frase_html(array $h): string
 {
-    $quien = '<span class="font-semibold text-acentoClaro">' . e((string)($h['usuario_nombre'] ?? 'Sistema')) . '</span>';
-    $fecha = '<span class="text-sky-300">' . e(evento_fecha_larga($h['creado_en'] ?? '')) . '</span>';
+    $quien = '<span class="font-semibold">' . e((string)($h['usuario_nombre'] ?? 'Sistema')) . '</span>';
+    $fecha = '<span class="font-semibold">' . e(evento_fecha_larga($h['creado_en'] ?? '')) . '</span>';
     if (($h['tipo'] ?? '') === 'creacion') {
-        $codigo = '<span class="font-medium text-emerald-300">' . e((string)($h['valor_nuevo'] ?? '')) . '</span>';
-        return $quien . ' <span class="text-white/60">ha creado el registro</span> ' . $codigo . ' ' . $fecha;
+        $codigo = '<span class="font-semibold text-emerald-300">' . e((string)($h['valor_nuevo'] ?? '')) . '</span>';
+        return $quien . ' ha creado el registro ' . $codigo . ' ' . $fecha;
     }
-    $etiqueta = '<span class="font-medium text-amber-300">' . e((string)($h['campo_etiqueta'] ?? '')) . '</span>';
-    $antes = '<span class="font-medium text-emerald-300">' . e((string)($h['valor_anterior'] ?? '(vacío)')) . '</span>';
-    $despues = '<span class="font-medium text-violet-300">' . e((string)($h['valor_nuevo'] ?? '(vacío)')) . '</span>';
-    return $quien . ' <span class="text-white/60">ha cambiado el</span> \'' . $etiqueta . '\' '
-        . '<span class="text-white/60">de</span> \'' . $antes . '\' '
-        . '<span class="text-white/60">a</span> \'' . $despues . '\' ' . $fecha;
+    $etiqueta = '<span class="text-acento">' . e((string)($h['campo_etiqueta'] ?? '')) . '</span>';
+    $antes = '<span class="font-semibold">' . e((string)($h['valor_anterior'] ?? '(vacío)')) . '</span>';
+    $despues = '<span class="text-acento">' . e((string)($h['valor_nuevo'] ?? '(vacío)')) . '</span>';
+    return $quien . ' ha cambiado el \'' . $etiqueta . '\' de \'' . $antes . '\' a \'' . $despues . '\' ' . $fecha;
 }
 
 /**

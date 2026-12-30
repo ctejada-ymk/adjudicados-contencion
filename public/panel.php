@@ -251,7 +251,7 @@ require __DIR__ . '/../views/header.php';
               <th data-col="<?= e($cl) ?>" data-tipo="<?= e((string)$c['tipo']) ?>" class="<?= $clase_pin ?> whitespace-nowrap border-b border-white/10 px-4 py-3 font-semibold text-white/80">
                 <span class="flex items-center justify-between gap-2">
                   <span class="inline-flex items-center gap-1.5"><?= e((string)$c['etiqueta']) ?></span>
-                  <span class="inline-flex items-center gap-0.5">
+                  <span class="inline-grid shrink-0 grid-cols-2 gap-1">
                     <button type="button" class="th-btn" data-sort-dir="asc" data-col-target="<?= e($cl) ?>" title="Ordenar ascendente" aria-label="Ordenar <?= e((string)$c['etiqueta']) ?> ascendente">▲</button>
                     <button type="button" class="th-btn" data-sort-dir="desc" data-col-target="<?= e($cl) ?>" title="Ordenar descendente" aria-label="Ordenar <?= e((string)$c['etiqueta']) ?> descendente">▼</button>
                     <button type="button" class="th-btn<?= $es_fija_izq ? ' activo' : '' ?>" data-pin="izq" data-col-target="<?= e($cl) ?>" title="Fijar a la izquierda" aria-label="Fijar <?= e((string)$c['etiqueta']) ?> a la izquierda">◄</button>
@@ -458,11 +458,10 @@ require __DIR__ . '/../views/header.php';
     <input type="hidden" name="volver_qs" value="<?= e($volver_qs) ?>">
     <div id="cols-lista" class="min-h-0 flex-1 space-y-1.5 overflow-y-auto pr-1">
       <?php foreach ($campos as $c): $cl = (string)$c['clave']; $marcada = in_array($cl, $columnas_activas, true); ?>
-      <div class="col-row flex items-center gap-2 rounded-md border border-white/10 bg-white/[0.03] px-3 py-2" data-clave="<?= e($cl) ?>">
-        <div class="flex flex-col gap-0.5">
-          <button type="button" class="btn-col-mover text-[10px] leading-none text-white/35 hover:text-acento" data-dir="-1" title="Subir" aria-label="Subir">▲</button>
-          <button type="button" class="btn-col-mover text-[10px] leading-none text-white/35 hover:text-acento" data-dir="1" title="Bajar" aria-label="Bajar">▼</button>
-        </div>
+      <div class="col-row flex cursor-grab items-center gap-2 rounded-md border border-white/10 bg-white/[0.03] px-3 py-2 active:cursor-grabbing" draggable="true" data-clave="<?= e($cl) ?>">
+        <span class="col-asa shrink-0 text-white/30" title="Arrastrá para reordenar" aria-hidden="true">
+          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
+        </span>
         <label class="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 text-sm">
           <input type="checkbox" data-col-check value="<?= e($cl) ?>" class="h-4 w-4 shrink-0 accent-acento"<?= $marcada ? ' checked' : '' ?>>
           <span class="truncate"><?= e((string)$c['etiqueta']) ?></span>
@@ -518,13 +517,43 @@ require __DIR__ . '/../views/header.php';
   // ---------- Drawer columnas: mover y enviar ----------
   const colsLista = document.getElementById('cols-lista');
   if (colsLista) {
-    colsLista.addEventListener('click', (e) => {
-      const btn = e.target.closest('.btn-col-mover');
-      if (!btn) return;
-      const row = btn.closest('.col-row');
-      const dir = parseInt(btn.dataset.dir, 10);
-      if (dir < 0 && row.previousElementSibling) row.parentNode.insertBefore(row, row.previousElementSibling);
-      if (dir > 0 && row.nextElementSibling) row.parentNode.insertBefore(row.nextElementSibling, row);
+    // Reordenar arrastrando y soltando.
+    let arrastrada = null;
+    const filasCols = () => Array.from(colsLista.querySelectorAll('.col-row'));
+    const marcarDestino = (y) => {
+      colsLista.querySelectorAll('.col-row').forEach(r => r.classList.remove('border-acento', 'bg-acento/10'));
+      const dest = filasCols().find(r => r !== arrastrada && y < r.getBoundingClientRect().top + r.offsetHeight / 2);
+      if (dest) dest.classList.add('border-acento', 'bg-acento/10');
+      else if (filasCols().length) filasCols()[filasCols().length - 1].classList.add('border-acento', 'bg-acento/10');
+    };
+    colsLista.addEventListener('dragstart', (e) => {
+      const row = e.target.closest('.col-row');
+      if (!row) return;
+      arrastrada = row;
+      row.classList.add('opacity-50');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', row.dataset.clave || '');
+    });
+    colsLista.addEventListener('dragover', (e) => {
+      if (!arrastrada) return;
+      e.preventDefault();
+      marcarDestino(e.clientY);
+    });
+    colsLista.addEventListener('dragleave', (e) => {
+      const row = e.target.closest('.col-row');
+      if (row) row.classList.remove('border-acento', 'bg-acento/10');
+    });
+    colsLista.addEventListener('drop', (e) => {
+      if (!arrastrada) return;
+      e.preventDefault();
+      const dest = filasCols().find(r => r !== arrastrada && e.clientY < r.getBoundingClientRect().top + r.offsetHeight / 2);
+      if (dest) colsLista.insertBefore(arrastrada, dest);
+      else if (colsLista.lastElementChild !== arrastrada) colsLista.appendChild(arrastrada);
+    });
+    colsLista.addEventListener('dragend', () => {
+      if (arrastrada) arrastrada.classList.remove('opacity-50');
+      arrastrada = null;
+      colsLista.querySelectorAll('.col-row').forEach(r => r.classList.remove('border-acento', 'bg-acento/10'));
     });
     const formCols = document.getElementById('form-columnas');
     formCols.addEventListener('submit', (e) => {

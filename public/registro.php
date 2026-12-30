@@ -145,7 +145,7 @@ if (!$es_modal) {
 
   <?php if (!$es_nuevo): ?>
   <!-- Historial y comentarios -->
-  <div class="grid gap-6 border-t border-white/10 bg-carbon/40 px-5 py-6 md:px-6 lg:grid-cols-2">
+  <div class="grid grid-cols-1 gap-6 border-t border-white/10 bg-carbon/40 px-5 py-6 md:px-6">
     <section>
       <h3 class="mb-3 flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-white/70">
         <svg viewBox="0 0 24 24" class="h-4 w-4 text-acento" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
@@ -157,7 +157,7 @@ if (!$es_modal) {
       <?php else: ?>
       <ol class="max-h-[380px] space-y-2 overflow-auto pr-1">
         <?php foreach (array_reverse($historial) as $h): ?>
-        <li class="w-max min-w-full whitespace-nowrap rounded-md border border-white/5 bg-white/[0.025] px-3 py-2.5 text-[13px] leading-relaxed text-white/75">
+        <li class="break-words rounded-md border border-white/5 bg-white/[0.025] px-3 py-2.5 text-[13px] leading-relaxed text-white/75">
           <?= historial_frase_html($h) ?>
         </li>
         <?php endforeach; ?>
@@ -174,7 +174,7 @@ if (!$es_modal) {
       <?php if ($comentarios): ?>
       <div class="mb-4 max-h-[300px] space-y-2 overflow-auto pr-1">
         <?php foreach ($comentarios as $c): ?>
-        <article class="w-max min-w-full whitespace-nowrap rounded-md border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-[13px]">
+        <article class="break-words rounded-md border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-[13px]">
           <span class="font-semibold text-acentoClaro"><?= e((string)$c['autor_nombre']) ?></span>
           <span class="mx-2 text-sky-300"><?= e(fmt_datetime((string)$c['creado_en'])) ?></span>
           <span class="text-white/75"><?= e((string)$c['texto']) ?></span>
