@@ -252,7 +252,7 @@ require __DIR__ . '/../views/header.php';
                 <div class="flex items-center justify-between gap-[6px] whitespace-nowrap">
                   <button type="button" class="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-[6px] text-left font-semibold text-white/80 transition hover:text-white" data-sort-col="<?= e($cl) ?>" title="Ordenar por <?= e((string)$c['etiqueta']) ?>" aria-label="Ordenar por <?= e((string)$c['etiqueta']) ?>">
                     <span class="truncate"><?= e((string)$c['etiqueta']) ?></span>
-                    <span class="sort-icon shrink-0 text-[10px] leading-none text-white/25" data-sort-icon aria-hidden="true">↕</span>
+                    <span class="sort-icon shrink-0 text-[11px] leading-none text-white/25" data-sort-icon aria-hidden="true">▲</span>
                   </button>
                   <button type="button" class="pin-menu-btn inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-[14px] leading-none text-white/50 transition hover:bg-white/10 hover:text-white <?= $clase_pin_btn ?>" data-pin-menu="<?= e($cl) ?>" data-fijada="<?= $es_fija ? '1' : '0' ?>" aria-haspopup="true" aria-expanded="false" aria-controls="pin-menu" aria-label="Opciones de fijado para <?= e((string)$c['etiqueta']) ?>" title="Fijar columna">⋮</button>
                 </div>
@@ -593,7 +593,7 @@ require __DIR__ . '/../views/header.php';
         const icono = th.querySelector('[data-sort-icon]');
         const activo = th.dataset.col === sortEstado.key;
         if (icono) {
-          icono.textContent = activo ? (sortEstado.asc ? '▲' : '▼') : '↕';
+          icono.textContent = activo && !sortEstado.asc ? '▼' : '▲';
           icono.classList.toggle('text-acento', activo);
           icono.classList.toggle('text-white/25', !activo);
         }
