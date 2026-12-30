@@ -257,7 +257,7 @@ require __DIR__ . '/../views/header.php';
                 $es_fija_izq = in_array($cl, $columnas_fijas, true);
                 $es_fija_der = in_array($cl, $columnas_fijas_der, true);
                 $es_fija = $es_fija_izq || $es_fija_der;
-                $clase_pin = $es_fija ? 'sticky z-20 bg-grafito' : '';
+                $clase_pin = $es_fija ? 'col-fija sticky z-20' : '';
                 $clase_pin_btn = $es_fija ? 'opacity-100 text-acento' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100';
                 $lado_pin = $es_fija_izq ? 'izq' : ($es_fija_der ? 'der' : '');
               ?>
@@ -278,7 +278,7 @@ require __DIR__ . '/../views/header.php';
                 $cl = (string)$c['clave'];
                 $es_fija_izq = in_array($cl, $columnas_fijas, true);
                 $es_fija_der = in_array($cl, $columnas_fijas_der, true);
-                $clase_pin = ($es_fija_izq || $es_fija_der) ? 'sticky z-20 bg-grafito' : '';
+                $clase_pin = ($es_fija_izq || $es_fija_der) ? 'col-fija sticky z-20' : '';
               ?>
               <th data-col="<?= e($cl) ?>" class="<?= $clase_pin ?> border-b border-white/5 px-2 py-1">
                 <input type="search" data-buscar-col="<?= e($cl) ?>" placeholder="Buscar…" size="1" class="block w-full min-w-0 rounded border border-white/10 bg-carbon/60 px-2 py-0.5 text-[11px] font-normal text-white outline-none placeholder:text-white/25 focus:border-acento/70" aria-label="Buscar en <?= e((string)$c['etiqueta']) ?>">
@@ -307,7 +307,7 @@ require __DIR__ . '/../views/header.php';
                 // Valor crudo para ordenar: las fechas visibles (dd/mm/aaaa) no se ordenan bien como texto.
                 $orden = in_array((string)$c['tipo'], ['fecha', 'numero'], true) ? trim(campo_panel_valor_crudo($c, $r, $vn)) : null;
               ?>
-              <td data-col="<?= e($cl) ?>"<?= $orden !== null ? ' data-orden="' . e($orden) . '"' : '' ?> class="<?= $es_fija ? 'sticky z-[5] bg-grafito ' : '' ?>max-w-[340px] truncate px-4 py-3 <?= $texto === '—' ? 'text-white/30' : 'text-white/85' ?>" title="<?= e($texto) ?>"><?= e($texto) ?></td>
+              <td data-col="<?= e($cl) ?>"<?= $orden !== null ? ' data-orden="' . e($orden) . '"' : '' ?> class="<?= $es_fija ? 'col-fija sticky z-[5] ' : '' ?>max-w-[340px] truncate px-4 py-3 <?= $texto === '—' ? 'text-white/30' : 'text-white/85' ?>" title="<?= e($texto) ?>"><?= e($texto) ?></td>
               <?php endforeach; ?>
             </tr>
             <?php endforeach; ?>
