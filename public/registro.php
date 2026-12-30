@@ -157,7 +157,7 @@ if (!$es_modal) {
       <?php if (!$historial): ?>
         <p class="text-sm text-white/40">Sin eventos registrados.</p>
       <?php else: ?>
-      <ol class="max-h-[380px] space-y-2 overflow-auto pr-1">
+      <ol class="space-y-2">
         <?php foreach (array_reverse($historial) as $h): ?>
         <li class="break-words rounded-md border border-white/5 bg-white/[0.025] px-3 py-2.5 text-[13px] leading-relaxed text-white/75">
           <?= historial_frase_html($h) ?>
@@ -174,12 +174,12 @@ if (!$es_modal) {
         <span class="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-white/50"><?= count($comentarios) ?></span>
       </h3>
       <?php if ($comentarios): ?>
-      <div class="mb-4 max-h-[300px] space-y-2 overflow-auto pr-1">
+      <div class="mb-4 space-y-2">
         <?php foreach ($comentarios as $c): ?>
         <article class="break-words rounded-md border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-[13px]">
           <span class="font-semibold text-acentoClaro"><?= e((string)$c['autor_nombre']) ?></span>
           <span class="mx-2 text-sky-300"><?= e(fmt_datetime((string)$c['creado_en'])) ?></span>
-          <span class="text-white/75"><?= e((string)$c['texto']) ?></span>
+          <span class="whitespace-pre-line text-white/75"><?= e((string)$c['texto']) ?></span>
         </article>
         <?php endforeach; ?>
       </div>

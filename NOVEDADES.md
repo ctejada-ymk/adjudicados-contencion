@@ -2,6 +2,13 @@
 
 Registro de cambios del sistema **FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta**. Se muestra dentro del sistema en **Novedades**.
 
+## v1.0.11 · 30/12/2026
+
+### Historial y comentarios sin scroll propio
+
+- En la tarjeta, el **Historial de eventos** y los **Comentarios** se muestran completos: solo se desplaza la tarjeta.
+- Los comentarios de varios renglones conservan los saltos de línea.
+
 ## v1.0.10 · 30/12/2026
 
 ### Encabezados fijos en la tabla
