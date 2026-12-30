@@ -38,11 +38,18 @@ Registro de las decisiones técnicas y de producto tomadas para este sistema, co
 - **Motivo**: mismo patrón que *Ticketera Talo* (`pedido.php`), permite abrir la tarjeta sin perder filtros, vista ni scroll de la tabla.
 - **Navegación sin JS complejo**: guardar y comentar son POST normales que redirigen a `/panel.php?<volver>&abrir=ID`; el panel lee `abrir` y reabre la tarjeta. Eliminar usa `fetch` con respuesta JSON.
 - **JS de la tarjeta**: como `innerHTML` no ejecuta `<script>`, los botones de la tarjeta llaman a funciones globales (`mostrarTab`, `cerrarTarjeta`, `eliminarRegistro`) definidas en `panel.php`; en la página completa se define un bloque equivalente al final de `registro.php`.
+- **Layout y scroll del modal**:
+  - Mientras el modal está abierto se bloquea el scroll del fondo con `overflow: hidden` en el `body` (se preserva el estado/clase previa del body del panel y se restaura al cerrar).
+  - `#modal-scroll` centra la tarjeta con `overflow: hidden`; la barra de scroll nunca sale al borde de la ventana del navegador.
+  - La tarjeta (`[data-scroll-modal]` en `registro.php`) es `display: flex; flex-direction: column; max-height: 90vh; overflow: hidden;` para recortar el contenido en las esquinas redondeadas.
+  - La cabecera (código, nombre, fechas, Guardar/Eliminar/Cerrar) es un hijo normal `flex-shrink: 0`, con fondo **sólido** `bg-grafito` (`#111113`, sin transparencia), `border-b` sutil y `z-index` superior; ya no usa `position: sticky`.
+  - Todo el contenido posterior a la cabecera (formulario, pestañas, campos, historial y comentarios) vive dentro de `.modal-cuerpo` con `flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;`. El scroll ocurre solo dentro de la tarjeta y el estilo rojo de la barra (`#EF4444` sobre `#09090B`) está aplicado a `.modal-cuerpo`.
 
 ## 5. Historial de eventos
 
 - **Decisión**: un evento por cada campo que realmente cambia, más un evento `creacion` al dar de alta el registro vacío. Los valores se guardan **ya formateados** para mostrar (`valor_anterior`, `valor_nuevo`), vacíos como `(vacío)`, fechas `dd/mm/aaaa`; la etiqueta se guarda desambiguada y el nombre del usuario es una instantánea.
 - **Frase**: `historial_frase()` arma `"<Nombre> ha cambiado el '<etiqueta>' de '<anterior>' a '<nuevo>' el DD/MM/YY a hs HH:MM Hs."` (la fecha la produce `evento_fecha_larga()`).
+- **Render HTML**: `historial_frase_html()` es la versión para la tarjeta: el nombre del usuario, el valor anterior y la fecha van en negrita; la etiqueta del campo y el valor nuevo en rojo (`text-acento`); el resto del texto en blanco normal. El historial va **arriba** de los comentarios en una sola columna y los textos pueden ocupar varias líneas (`break-words`).
 - **Motivo**: el historial es de lectura y no se debe recalcular si el catálogo cambia después; guardar el texto formateado garantiza que se lea igual años más tarde.
 
 ## 6. Comentarios y email
