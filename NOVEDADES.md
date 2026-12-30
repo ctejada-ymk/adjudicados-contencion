@@ -2,6 +2,15 @@
 
 Registro de cambios del sistema **FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta**. Se muestra dentro del sistema en **Novedades**.
 
+## v1.0.2 · 30/12/2026
+
+### Correcciones
+
+- **Orden por fecha**: las columnas de fecha ahora se ordenan por año, mes y día. Los registros sin dato quedan siempre al final.
+- **Datos que no se pierden**: si al guardar hay un valor inválido, la tarjeta vuelve a abrirse con lo que habías cargado.
+- **Aviso de cambios sin guardar**: al cerrar la tarjeta (botón X o Escape), recargar la página o comentar con cambios pendientes, el sistema pregunta antes de perderlos.
+- **Campos de fecha**: el ícono del calendario ahora se ve sobre el fondo oscuro.
+
 ## v1.0.1 · 29/12/2026
 
 ### Cambios de la versión 1.0.1

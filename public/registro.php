@@ -40,6 +40,9 @@ $campos = campos_panel_listar($pdo, true);
 $duplicadas = campos_panel_etiquetas_duplicadas($campos);
 $valores_nuevos = (!$es_nuevo && $id > 0) ? (registros_campos_cargar($pdo, [$id])[$id] ?? []) : [];
 
+// Si el último guardado falló, se recuperan los valores que el usuario había cargado.
+$borrador = registro_borrador_tomar($id);
+
 $campos_adj = array_values(array_filter($campos, fn($c) => (string)$c['grupo'] === 'adjudicacion'));
 $campos_con = array_values(array_filter($campos, fn($c) => (string)$c['grupo'] === 'contencion'));
 
@@ -54,7 +57,7 @@ $nombre = trim((string)($registro['nombre_apellido'] ?? ''));
 $codigo = $es_nuevo ? '' : (string)$registro['codigo'];
 
 $titulo = $es_nuevo ? 'Nuevo registro' : ($codigo . ' · ' . ($nombre !== '' ? $nombre : 'Registro'));
-$render_campos = function (array $lista, string $grupo) use ($registro, $valores_nuevos, $u, $duplicadas, $puede_adj, $puede_con): void {
+$render_campos = function (array $lista, string $grupo) use ($registro, $valores_nuevos, $u, $duplicadas, $puede_adj, $puede_con, $borrador): void {
     $editable_grupo = $grupo === 'adjudicacion' ? $puede_adj : $puede_con;
     if (!$editable_grupo) {
         $motivo = !puede_editar_algo($u)
@@ -66,6 +69,7 @@ $render_campos = function (array $lista, string $grupo) use ($registro, $valores
     foreach ($lista as $campo) {
         $valor = campo_panel_valor_crudo($campo, $registro, $valores_nuevos);
         $editable = puede_editar_campo($u, $campo) && !campo_panel_bloqueado($campo);
+        if ($editable && isset($borrador[(string)$campo['clave']])) $valor = $borrador[(string)$campo['clave']];
         echo campo_panel_input_html($campo, $valor, $editable, $duplicadas);
     }
     echo '</div>';
@@ -106,7 +110,7 @@ if (!$es_modal) {
   </div>
 
   <!-- Formulario de campos -->
-  <form id="form-registro" method="post" action="/guardar_registro.php">
+  <form id="form-registro" method="post" action="/guardar_registro.php"<?= $borrador ? ' data-borrador="1"' : '' ?>>
     <?= csrf_campo() ?>
     <input type="hidden" name="registro_id" value="<?= $id ?>">
     <?php if ($es_nuevo): ?><input type="hidden" name="nuevo" value="1"><?php endif; ?>
@@ -204,13 +208,16 @@ if (!$es_modal) {
 }
 ?>
 <?php if (!$es_modal): ?>
+<?php require __DIR__ . '/../views/tarjeta_guardia.php'; ?>
 <script>
 (function () {
+  window.guardiaTarjeta.iniciar(document.querySelector('[data-scroll-modal]'));
   window.mostrarTab = function (tab) {
     document.querySelectorAll('[data-tab-panel]').forEach(el => el.classList.toggle('hidden', el.dataset.tabPanel !== tab));
     document.querySelectorAll('[data-tab-btn]').forEach(b => b.classList.toggle('activo', b.dataset.tabBtn === tab));
   };
   window.cerrarTarjeta = function () {
+    if (!window.guardiaTarjeta.confirmarSalida()) return;
     const volver = <?= json_encode($volver) ?>;
     window.location.href = '/panel.php' + (volver ? '?' + volver : '');
   };
@@ -224,6 +231,7 @@ if (!$es_modal) {
       const r = await fetch('/eliminar_registro.php', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch' } });
       const j = await r.json();
       if (!j.ok) { alert(j.msg || 'No se pudo eliminar.'); return; }
+      window.guardiaTarjeta.soltar();
       const volver = <?= json_encode($volver) ?>;
       window.location.href = '/panel.php' + (volver ? '?' + volver : '');
     } catch (e) { alert('No se pudo eliminar. ' + e.message); }

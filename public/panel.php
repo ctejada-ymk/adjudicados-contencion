@@ -248,7 +248,7 @@ require __DIR__ . '/../views/header.php';
                 $es_fija_der = in_array($cl, $columnas_fijas_der, true);
                 $clase_pin = ($es_fija_izq || $es_fija_der) ? 'sticky z-20 bg-grafito' : '';
               ?>
-              <th data-col="<?= e($cl) ?>" class="<?= $clase_pin ?> whitespace-nowrap border-b border-white/10 px-4 py-3 font-semibold text-white/80">
+              <th data-col="<?= e($cl) ?>" data-tipo="<?= e((string)$c['tipo']) ?>" class="<?= $clase_pin ?> whitespace-nowrap border-b border-white/10 px-4 py-3 font-semibold text-white/80">
                 <span class="flex items-center justify-between gap-2">
                   <span class="inline-flex items-center gap-1.5"><?= e((string)$c['etiqueta']) ?></span>
                   <span class="inline-flex items-center gap-0.5">
@@ -289,8 +289,10 @@ require __DIR__ . '/../views/header.php';
                 $cl = (string)$c['clave'];
                 $texto = campo_panel_valor($c, $r, $vn);
                 $es_fija = in_array($cl, $columnas_fijas, true) || in_array($cl, $columnas_fijas_der, true);
+                // Valor crudo para ordenar: las fechas visibles (dd/mm/aaaa) no se ordenan bien como texto.
+                $orden = in_array((string)$c['tipo'], ['fecha', 'numero'], true) ? trim(campo_panel_valor_crudo($c, $r, $vn)) : null;
               ?>
-              <td data-col="<?= e($cl) ?>" class="<?= $es_fija ? 'sticky z-[5] bg-grafito ' : '' ?>max-w-[340px] truncate px-4 py-3 <?= $texto === '—' ? 'text-white/30' : 'text-white/85' ?>" title="<?= e($texto) ?>"><?= e($texto) ?></td>
+              <td data-col="<?= e($cl) ?>"<?= $orden !== null ? ' data-orden="' . e($orden) . '"' : '' ?> class="<?= $es_fija ? 'sticky z-[5] bg-grafito ' : '' ?>max-w-[340px] truncate px-4 py-3 <?= $texto === '—' ? 'text-white/30' : 'text-white/85' ?>" title="<?= e($texto) ?>"><?= e($texto) ?></td>
               <?php endforeach; ?>
               <td data-accion="1" class="sticky right-0 z-[5] whitespace-nowrap bg-grafito px-4 py-3 text-right">
                 <button type="button" class="mini-btn" data-abrir="<?= $rid ?>">Abrir</button>
@@ -484,6 +486,7 @@ require __DIR__ . '/../views/header.php';
   </div>
 </div>
 
+<?php require __DIR__ . '/../views/tarjeta_guardia.php'; ?>
 <script>
 (function () {
   const csrf = <?= json_encode(csrf_token()) ?>;
@@ -553,18 +556,24 @@ require __DIR__ . '/../views/header.php';
     const limpiarOrden = () => {
       tabla.querySelectorAll('[data-sort-dir]').forEach(b => b.classList.remove('activo'));
     };
-    const ordenar = (key, asc) => {
+    // Ordena según el tipo de campo; los vacíos quedan siempre al final.
+    const ordenar = (key, asc, tipo) => {
+      const valor = (fila) => {
+        const td = fila.querySelector('td[data-col="' + key + '"]');
+        if (!td) return '';
+        const v = (td.dataset.orden !== undefined ? td.dataset.orden : td.textContent).trim();
+        return v === '—' ? '' : v;
+      };
       const filas = Array.from(tbody.querySelectorAll('tr[data-id]'));
       filas.sort((a, b) => {
-        const ca = a.querySelector('td[data-col="' + key + '"]');
-        const cb = b.querySelector('td[data-col="' + key + '"]');
-        const va = (ca ? ca.textContent : '').trim();
-        const vb = (cb ? cb.textContent : '').trim();
-        const na = va.replace(/[^0-9,.\-]/g, '').replace(/\./g, '').replace(',', '.');
-        const nb = vb.replace(/[^0-9,.\-]/g, '').replace(/\./g, '').replace(',', '.');
+        const va = valor(a);
+        const vb = valor(b);
+        if (va === '' || vb === '') return (va === '' ? 1 : 0) - (vb === '' ? 1 : 0);
         let cmp;
-        if (va !== '' && vb !== '' && va !== '—' && vb !== '—' && !isNaN(Number(na)) && !isNaN(Number(nb)) && /[0-9]/.test(va) && /[0-9]/.test(vb) && !/[A-Za-z]/.test(va) && !/[A-Za-z]/.test(vb)) {
-          cmp = Number(na) - Number(nb);
+        if (tipo === 'fecha') {
+          cmp = va < vb ? -1 : (va > vb ? 1 : 0); // aaaa-mm-dd
+        } else if (tipo === 'numero') {
+          cmp = Number(va.replace(',', '.')) - Number(vb.replace(',', '.'));
         } else {
           cmp = va.localeCompare(vb, 'es', { numeric: true, sensitivity: 'base' });
         }
@@ -579,7 +588,7 @@ require __DIR__ . '/../views/header.php';
           const asc = btn.dataset.sortDir === 'asc';
           limpiarOrden();
           btn.classList.add('activo');
-          ordenar(key, asc);
+          ordenar(key, asc, th.dataset.tipo);
         });
       });
     });
@@ -671,6 +680,7 @@ require __DIR__ . '/../views/header.php';
     const resp = await fetch(url, { headers: { 'X-Requested-With': 'fetch' } });
     if (!resp.ok) throw new Error('HTTP ' + resp.status);
     modalBody.innerHTML = await resp.text();
+    window.guardiaTarjeta.iniciar(modalBody);
     modal.classList.remove('hidden');
     document.body.classList.add('overflow-hidden');
     const sc = modal.querySelector('[data-scroll-modal]');
@@ -711,6 +721,7 @@ require __DIR__ . '/../views/header.php';
     }
   };
   window.cerrarTarjeta = function () {
+    if (!window.guardiaTarjeta.confirmarSalida()) return;
     modal.classList.add('hidden');
     modalBody.innerHTML = '';
     document.body.classList.remove('overflow-hidden');
@@ -745,6 +756,7 @@ require __DIR__ . '/../views/header.php';
       const resp = await fetch('/eliminar_registro.php', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch' } });
       const j = await resp.json();
       if (!j.ok) { alert(j.msg || 'No se pudo eliminar.'); return; }
+      window.guardiaTarjeta.soltar();
       const qs = p.toString();
       window.location.href = panelBase + (qs ? '?' + qs : '');
     } catch (err) {

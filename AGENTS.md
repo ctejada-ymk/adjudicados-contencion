@@ -51,7 +51,8 @@ Sistema interno de **Adjudicación y Contención** (Fiat Fadua): PHP 8.3+ puro s
 3. `panel.php` lee `abrir` y reabre la tarjeta automáticamente.
 4. **Comentar** → POST a `/agregar_comentario.php` → guarda en `comentarios` → encola un email para cada usuario activo → redirige igual que guardar.
 5. **Eliminar** (solo admin) → `eliminarRegistro(id)` hace `fetch` POST a `/eliminar_registro.php` con `X-Requested-With: fetch`; el endpoint responde JSON `{ok, msg}`.
-6. **Cerrar** → `cerrarTarjeta()` oculta el modal y recarga el panel sin `abrir` (para reflejar cambios en la tabla).
+6. Si guardar falla, `registro_borrador_guardar()` deja los valores en la sesión y la tarjeta los recupera una sola vez. Los cambios sin guardar se controlan en `views/tarjeta_guardia.php` (modal y página completa).
+7. **Cerrar** → `cerrarTarjeta()` oculta el modal y recarga el panel sin `abrir` (para reflejar cambios en la tabla).
 
 ## Cómo probar localmente (Windows, sin instalar nada)
 

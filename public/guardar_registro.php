@@ -39,6 +39,7 @@ if ($es_nuevo) {
     }
     $res = registro_crear_con_cambios($pdo, $u, $input);
     if (!$res['ok']) {
+        registro_borrador_guardar(0, $input);
         flash_set($res['msg'], 'error');
         $destino = panel_url_volver($volver);
         $destino .= (str_contains($destino, '?') ? '&' : '?') . 'nuevo=1';
@@ -56,6 +57,7 @@ if ($res['ok']) {
         ? 'Cambios guardados (' . (int)$res['cambios'] . ' campo' . ($res['cambios'] === 1 ? '' : 's') . ' actualizado' . ($res['cambios'] === 1 ? '' : 's') . ').'
         : 'Sin cambios para guardar.');
 } else {
+    registro_borrador_guardar($id, $input);
     flash_set($res['msg'], 'error');
 }
 

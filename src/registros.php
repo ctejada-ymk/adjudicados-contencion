@@ -23,6 +23,31 @@ function registro_comentarios(PDO $pdo, int $id): array
     return $st->fetchAll();
 }
 
+/**
+ * Conserva en la sesión los valores enviados cuando falla un guardado, para
+ * volver a mostrarlos en la tarjeta. $registro_id = 0 es un registro nuevo.
+ */
+function registro_borrador_guardar(int $registro_id, array $input): void
+{
+    $valores = [];
+    foreach ($input as $clave => $v) {
+        if (is_array($v)) {
+            $v = implode(', ', array_filter(array_map(fn($x) => is_scalar($x) ? trim((string)$x) : '', $v), fn($x) => $x !== ''));
+        }
+        $valores[(string)$clave] = (string)$v;
+    }
+    $_SESSION['registro_borrador'] = ['id' => $registro_id, 'valores' => $valores];
+}
+
+/** Devuelve [clave => valor] del borrador de ese registro y lo descarta (se usa una sola vez). */
+function registro_borrador_tomar(int $registro_id): array
+{
+    $b = $_SESSION['registro_borrador'] ?? null;
+    unset($_SESSION['registro_borrador']);
+    if (!is_array($b) || (int)($b['id'] ?? -1) !== $registro_id) return [];
+    return is_array($b['valores'] ?? null) ? $b['valores'] : [];
+}
+
 /** Genera un ID aleatorio único para el campo "ID" (N.º 2). */
 function registro_generar_id_registro(PDO $pdo): string
 {
