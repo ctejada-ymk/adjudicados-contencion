@@ -211,18 +211,43 @@ function importar_formatear_numero(float $n): string
 }
 
 /**
+ * ¿El valor es un relleno de planilla y no un dato? Los Excel con fórmulas
+ * dejan 0 en las celdas vacías, y 15, 30… (o fechas de 1900) donde se suman
+ * días a una fecha vacía. En los campos creados por el Administrador el 0 de
+ * texto o número se respeta, porque puede ser un valor real.
+ */
+function importar_es_relleno(array $campo, string $raw): bool
+{
+    $tipo = (string)$campo['tipo'];
+    $es_cero = (bool)preg_match('/^0(?:[.,]0+)?$/', $raw);
+
+    if ($tipo === 'fecha') {
+        if (preg_match('/^\d{1,3}(?:[.,]\d+)?$/', $raw)) return true;
+        if (preg_match('/^0{1,2}[\/\-.]0?1[\/\-.](?:19)?00(?:\s|$)/', $raw)) return true; // 00/01/1900
+        $f = importar_fecha_normalizar($raw);
+        return $f !== null && $f < '1903-01-01';
+    }
+    if ($tipo === 'lista' || $tipo === 'checkbox') {
+        return $es_cero && !in_array($raw, campo_panel_opciones($campo), true);
+    }
+    return $es_cero && !empty($campo['protegido']);
+}
+
+/**
  * Valida y normaliza una fila del archivo según el mapeo.
- * Devuelve ['ok'=>bool,'input'=>[clave=>valor],'vacio'=>bool,'msg'=>string].
+ * Devuelve ['ok'=>bool,'input'=>[clave=>valor],'vacio'=>bool,'msg'=>string,'rellenos'=>int].
  */
 function importar_validar_fila(array $fila, array $mapa, array $campos_por_clave): array
 {
     $input = [];
+    $rellenos = 0;
     foreach ($mapa as $col => $clave) {
         $campo = $campos_por_clave[$clave] ?? null;
         if (!$campo) continue;
         $raw = (string)($fila[$col] ?? '');
         $raw = trim($raw);
         if ($raw === '') continue;
+        if (importar_es_relleno($campo, $raw)) { $rellenos++; continue; }
 
         $etiqueta = '';
         $etiquetaDe = static function () use (&$etiqueta, $campo, $campos_por_clave): string {
@@ -292,7 +317,7 @@ function importar_validar_fila(array $fila, array $mapa, array $campos_por_clave
         $input[$clave] = $valor;
     }
 
-    return ['ok' => true, 'input' => $input, 'vacio' => !$input, 'msg' => ''];
+    return ['ok' => true, 'input' => $input, 'vacio' => !$input, 'msg' => '', 'rellenos' => $rellenos];
 }
 
 /**
@@ -301,7 +326,7 @@ function importar_validar_fila(array $fila, array $mapa, array $campos_por_clave
  */
 function importar_validar_todo(array $filas, array $mapa, array $campos_por_clave, int $max_errores = 20, int $max_muestra = 5): array
 {
-    $validas = 0; $invalidas = 0; $vacias = 0;
+    $validas = 0; $invalidas = 0; $vacias = 0; $rellenos = 0;
     $errores = []; $muestra = [];
     $duplicadas = campos_panel_etiquetas_duplicadas(array_values($campos_por_clave));
 
@@ -316,6 +341,7 @@ function importar_validar_todo(array $filas, array $mapa, array $campos_por_clav
         }
         if ($res['vacio']) { $vacias++; continue; }
         $validas++;
+        $rellenos += (int)$res['rellenos'];
         if (count($muestra) < $max_muestra) {
             $valores = [];
             foreach ($mapa as $col => $clave) {
@@ -336,6 +362,7 @@ function importar_validar_todo(array $filas, array $mapa, array $campos_por_clav
         'validas'   => $validas,
         'invalidas' => $invalidas,
         'vacias'    => $vacias,
+        'rellenos'  => $rellenos,
         'errores'   => $errores,
         'muestra'   => $muestra,
     ];

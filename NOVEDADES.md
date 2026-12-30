@@ -2,6 +2,14 @@
 
 Registro de cambios del sistema **FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta**. Se muestra dentro del sistema en **Novedades**.
 
+## v1.0.7 · 30/12/2026
+
+### Importación de planillas con fórmulas
+
+- Los `0` que dejan las fórmulas en celdas sin datos ahora se importan como **vacíos**, en lugar de rechazar la fila. Lo mismo con los números sueltos (`15`, `30`…) y las fechas de 1900 en columnas de fecha.
+- La vista previa informa cuántos valores se dejan vacíos.
+- En los campos agregados desde Administración, el `0` de texto o número se conserva.
+
 ## v1.0.6 · 30/12/2026
 
 ### Importación de datos desde CSV y Excel

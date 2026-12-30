@@ -230,6 +230,11 @@ if ($accion === 'validar') {
     if ($res['invalidas'] > 0) {
         $avisos[] = 'Se omitirán ' . $res['invalidas'] . ' fila' . ($res['invalidas'] === 1 ? '' : 's') . ' con errores de formato.';
     }
+    if ($res['rellenos'] > 0) {
+        $avisos[] = $res['rellenos'] === 1
+            ? 'Se dejará vacío 1 valor de relleno de la planilla (0 o un número suelto en una fecha).'
+            : 'Se dejarán vacíos ' . $res['rellenos'] . ' valores de relleno de la planilla (0 o números sueltos en fechas).';
+    }
     if ($res['vacias'] > 0) {
         $avisos[] = 'Se ignorarán ' . $res['vacias'] . ' fila' . ($res['vacias'] === 1 ? '' : 's') . ' sin datos en los campos emparejados.';
     }
