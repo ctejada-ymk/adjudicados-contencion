@@ -120,7 +120,7 @@ function historial_frase(array $h): string
  */
 function historial_frase_html(array $h): string
 {
-    $quien = '<span class="font-semibold">' . e((string)($h['usuario_nombre'] ?? 'Sistema')) . '</span>';
+    $quien = '<span class="font-semibold text-acento">' . e((string)($h['usuario_nombre'] ?? 'Sistema')) . '</span>';
     $fecha = '<span class="font-semibold">' . e(evento_fecha_larga($h['creado_en'] ?? '')) . '</span>';
     if (($h['tipo'] ?? '') === 'creacion') {
         $codigo = '<span class="font-semibold text-emerald-300">' . e((string)($h['valor_nuevo'] ?? '')) . '</span>';

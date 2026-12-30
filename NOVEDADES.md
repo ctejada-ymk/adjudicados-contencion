@@ -2,6 +2,17 @@
 
 Registro de cambios del sistema **FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta**. Se muestra dentro del sistema en **Novedades**.
 
+## v1.0.5 · 30/12/2026
+
+### Ajustes de tabla, administración y tarjeta
+
+- **Orden de columnas**: el icono `▲▼` queda tenue cuando la columna no está ordenada; al hacer clic se activa mostrando `▲` o `▼` en rojo y al volver a hacer clic se desactiva y restaura el orden original.
+- **Panel más limpio**: se eliminó la columna **Abrir** (toda la fila sigue abriendo la tarjeta), el contador de registros y el icono de hamburguesa del botón **Columnas**.
+- **Campos del panel**: se reemplazaron los botones ▲ ▼ por **arrastrar y soltar** para reordenar los campos.
+- **Correo**: se quitó el texto descriptivo del encabezado de la página.
+- **Tarjeta (popup)**: la cabecera con el código, nombre, fechas y botones queda **fija** al hacer scroll. En el historial, el nombre del usuario también se muestra en rojo.
+- **Carga más prolija**: la página ya no muestra el diseño sin CSS al cargar (fondo oscuro inmediato y transición cuando Tailwind está listo).
+
 ## v1.0.4 · 30/12/2026
 
 ### Encabezados de tabla y privacidad

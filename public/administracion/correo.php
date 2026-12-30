@@ -147,7 +147,6 @@ require __DIR__ . '/../../views/header.php';
       <div>
         <p class="text-[11px] font-semibold uppercase tracking-[.22em] text-acentoClaro">Administración</p>
         <h1 class="mt-1 text-2xl font-semibold tracking-tight md:text-3xl">Correo · diagnóstico</h1>
-        <p class="mt-1 max-w-3xl text-sm text-white/50">Configuración del remitente y del servidor SMTP. La contraseña SMTP se guarda cifrada (AES-256-GCM) en la base; la clave está en <code class="rounded bg-black/40 px-1.5 py-0.5 font-mono text-[12px] text-acentoClaro">config/config.local.php</code>.</p>
       </div>
       <a href="/panel.php" class="cta-sec">Volver al panel</a>
     </div>

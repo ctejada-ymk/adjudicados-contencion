@@ -59,6 +59,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         exit;
     }
 
+    if ($accion === 'reordenar') {
+        $res = campo_panel_reordenar($pdo, (array)($_POST['ids'] ?? []), (string)($_POST['grupo'] ?? ''));
+        if (!$res['ok']) flash_set($res['msg'], 'error');
+        header('Location: /administracion/campos.php');
+        exit;
+    }
+
     if ($accion === 'eliminar') {
         $res = campo_panel_eliminar($pdo, (int)($_POST['campo_id'] ?? 0), (int)$u['id']);
         flash_set($res['msg'], $res['ok'] ? 'ok' : 'error');
@@ -121,29 +128,16 @@ require __DIR__ . '/../../views/header.php';
                   <th class="px-4 py-2.5 text-right font-medium">Acciones</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody data-grupo-campos="<?= e($gclave) ?>">
                 <?php if (!$g['campos']): ?>
                   <tr><td colspan="6" class="px-4 py-8 text-center text-sm text-white/40">Sin campos.</td></tr>
                 <?php endif; ?>
                 <?php foreach ($g['campos'] as $i => $c): $es_prot = !empty($c['protegido']); $es_bloq = campo_panel_bloqueado($c); ?>
-                <tr class="border-t border-white/5 <?= $editar_id === (int)$c['id'] ? 'bg-acento/[0.08]' : '' ?>">
+                <tr class="border-t border-white/5 <?= $editar_id === (int)$c['id'] ? 'bg-acento/[0.08]' : '' ?>" data-campo-id="<?= (int)$c['id'] ?>">
                   <td class="whitespace-nowrap px-4 py-2.5">
-                    <div class="flex items-center gap-1">
-                      <form method="post" action="/administracion/campos.php">
-                        <?= csrf_campo() ?>
-                        <input type="hidden" name="accion" value="mover">
-                        <input type="hidden" name="campo_id" value="<?= (int)$c['id'] ?>">
-                        <input type="hidden" name="dir" value="-1">
-                        <button type="submit" class="icono-btn h-7 w-7 text-xs" title="Subir" aria-label="Subir"<?= $i === 0 ? ' disabled style="opacity:.3;cursor:not-allowed"' : '' ?>>▲</button>
-                      </form>
-                      <form method="post" action="/administracion/campos.php">
-                        <?= csrf_campo() ?>
-                        <input type="hidden" name="accion" value="mover">
-                        <input type="hidden" name="campo_id" value="<?= (int)$c['id'] ?>">
-                        <input type="hidden" name="dir" value="1">
-                        <button type="submit" class="icono-btn h-7 w-7 text-xs" title="Bajar" aria-label="Bajar"<?= $i === count($g['campos']) - 1 ? ' disabled style="opacity:.3;cursor:not-allowed"' : '' ?>>▼</button>
-                      </form>
-                    </div>
+                    <span class="inline-flex h-7 w-7 cursor-grab items-center justify-center rounded-md border border-white/10 bg-white/[0.04] text-white/35 transition hover:border-acento/50 hover:text-acento active:cursor-grabbing" draggable="true" data-campo-asa title="Arrastrá para reordenar" aria-label="Arrastrar para reordenar">
+                      <svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/><circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/><circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg>
+                    </span>
                   </td>
                   <td class="px-3 py-2.5 text-white/40"><?= !empty($c['numero']) ? (int)$c['numero'] : '—' ?></td>
                   <td class="px-3 py-2.5">
@@ -254,6 +248,61 @@ require __DIR__ . '/../../views/header.php';
     wrap.style.display = (tipo.value === 'lista' || tipo.value === 'checkbox') ? '' : 'none';
   };
   if (tipo) { tipo.addEventListener('change', upd); upd(); }
+
+  // Reordenar campos arrastrando y soltando (se guarda al soltar).
+  const csrfCampos = <?= json_encode(csrf_token()) ?>;
+  document.querySelectorAll('tbody[data-grupo-campos]').forEach(tbody => {
+    let arrastrada = null;
+    let movio = false;
+    const guardarOrden = () => {
+      const form = document.createElement('form');
+      form.method = 'post';
+      form.action = '/administracion/campos.php';
+      const add = (name, value) => {
+        const i = document.createElement('input');
+        i.type = 'hidden'; i.name = name; i.value = value;
+        form.appendChild(i);
+      };
+      add('csrf', csrfCampos);
+      add('accion', 'reordenar');
+      add('grupo', tbody.dataset.grupoCampos);
+      tbody.querySelectorAll('tr[data-campo-id]').forEach(tr => add('ids[]', tr.dataset.campoId));
+      document.body.appendChild(form);
+      form.submit();
+    };
+    tbody.addEventListener('dragstart', e => {
+      const asa = e.target.closest('[data-campo-asa]');
+      if (!asa) { e.preventDefault(); return; }
+      arrastrada = asa.closest('tr[data-campo-id]');
+      if (!arrastrada) return;
+      movio = false;
+      arrastrada.classList.add('opacity-50');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', arrastrada.dataset.campoId || '');
+    });
+    tbody.addEventListener('dragover', e => {
+      if (!arrastrada) return;
+      e.preventDefault();
+      const fila = e.target.closest('tr[data-campo-id]');
+      if (!fila || fila === arrastrada) return;
+      const r = fila.getBoundingClientRect();
+      const despues = e.clientY > r.top + r.height / 2;
+      const ref = despues ? fila.nextSibling : fila;
+      if (arrastrada.nextSibling !== ref && ref !== arrastrada) {
+        tbody.insertBefore(arrastrada, ref);
+        movio = true;
+      }
+    });
+    tbody.addEventListener('drop', e => {
+      if (arrastrada) e.preventDefault();
+    });
+    tbody.addEventListener('dragend', () => {
+      if (!arrastrada) return;
+      arrastrada.classList.remove('opacity-50');
+      arrastrada = null;
+      if (movio) guardarOrden();
+    });
+  });
 })();
 </script>
 <?php require __DIR__ . '/../../views/footer.php'; ?>

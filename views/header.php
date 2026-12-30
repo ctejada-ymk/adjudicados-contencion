@@ -17,8 +17,17 @@ if (!headers_sent()) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow, noarchive">
   <title><?= e((!empty($titulo) ? $titulo . ' · ' : '') . 'FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta') ?></title>
+  <style>
+    /* Estilos críticos: evitan el destello sin CSS mientras carga Tailwind. */
+    html { background: #09090B; }
+    body { margin: 0; background: #09090B; color: #fff; }
+    html:not(.listo) body { opacity: 0; }
+    html.listo body { opacity: 1; transition: opacity .18s ease; }
+  </style>
+  <noscript><style>html body { opacity: 1 !important; }</style></noscript>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://cdn.tailwindcss.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -70,6 +79,17 @@ if (!headers_sent()) {
     summary::-webkit-details-marker { display: none; }
     summary { list-style: none; }
   </style>
+  <script>
+    (function () {
+      var listo = function () { document.documentElement.classList.add('listo'); };
+      if (document.readyState === 'complete') {
+        requestAnimationFrame(listo);
+      } else {
+        window.addEventListener('load', function () { requestAnimationFrame(listo); });
+      }
+      setTimeout(listo, 1500);
+    })();
+  </script>
 </head>
 <body class="antialiased<?= $es_panel ? ' flex h-screen flex-col overflow-hidden' : '' ?>">
 

@@ -101,10 +101,12 @@ Registro de las decisiones técnicas y de producto tomadas para este sistema, co
 
 ## Cambios de la versión 1.0.1 (aplicados en esta sesión)
 
-- **Panel**: cada columna tiene botones de orden (▲ ▼) y fijación (◄ ►); toolbar reordenado a `Exportar CSV | Exportar MySQL | Columnas | Nuevo registro`.
-- **Columnas drawer**: simplificado a solo checkbox + ▲▼ mover; removed "Fijar" checkbox; pinning lives in header buttons.
-- **Administración de campos**: removed both descriptive texts; ID and calculated dates (45/60/65 días) blocked from editing; ID auto-generates randomly and uniquely per record; dates computed `fecha_envio_30 → +15 → fecha_comunicacion_45 → +15 → fecha_60 → +15 → fecha_comunicacion_65`.
-- **Popup card**: horizontal centered tabs (Adjudicación/Contención); single-row history/comments with highlighted contrasting colors; removed "Todavía no hay comentarios" and "Cada cambio que guardes" texts; backdrop click close disabled.
-- **Globales**: "Adjudicación y Contención" → "FADUA S.A."; "Fiat Fadua" → "Registos de Adjudicados y Contención - Plan de Ahorro Salta" (exact user text kept, "Registos").
+- **Panel**: toolbar ordenado a `Exportar CSV | Exportar MySQL | Columnas | Nuevo registro`.
+- **Columnas drawer**: solo checkbox para mostrar/ocultar y reordenar verticalmente con **arrastrar y soltar** (sin botones ▲▼); pinning vive en el menú `⋮` del encabezado (Fijar a la izquierda / derecha / Desfijar).
+- **Encabezados de tabla**: título clickeable para ordenar con ciclo `▲▼` (inactivo) → `▲` (asc) → `▼` (desc) → `▲▼` (restaura orden original); icono `⋮` a la derecha para fijar/desfijar (visible al hover o siempre rojo si está fijada). Sin columna "Abrir" (toda la fila abre la tarjeta) ni contador de registros. `X-Robots-Tag`/meta `noindex, nofollow` por ser app interna.
+- **Administración de campos**: removed both descriptive texts; ID and calculated dates (45/60/65 días) blocked from editing; ID auto-generates randomly and uniquely per record; dates computed `fecha_envio_30 → +15 → fecha_comunicacion_45 → +15 → fecha_60 → +15 → fecha_comunicacion_65`. El orden de los campos se cambia arrastrando y soltando (POST `accion=reordenar`, orden 10,20,30…).
+- **Popup card**: horizontal centered tabs (Adjudicación/Contención); Historial de eventos arriba de Comentarios en una sola columna y con textos que pueden ocupar varias líneas; cabecera fija (sticky) al hacer scroll; colores del historial: usuario y valores/fecha en negrita/destacados y campo/valor nuevo en rojo; removed "Todavía no hay comentarios" and "Cada cambio que guardes" texts; backdrop click close disabled.
+- **Globales**: "Adjudicación y Contención" → "FADUA S.A."; "Fiat Fadua" → "Registos de Adjudicados y Contención - Plan de Ahorro Salta" (exact user text kept, "Registos"). Carga sin destello: estilos críticos inline, fondo oscuro inmediato y `body` oculto hasta que Tailwind está listo.
 - **Nuevo registro**: opens popup without creating DB row; only creates on save; closing without save doesn't persist.
 - **Filtros drawer**: widened horizontally (`drawer-ancha` with `min(780px,100vw)`); fields displayed in 2 columns (`sm:grid-cols-2`).
+- **Correo**: se quitó el texto descriptivo del encabezado de `administracion/correo.php`.

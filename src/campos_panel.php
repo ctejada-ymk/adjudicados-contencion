@@ -417,6 +417,39 @@ function campo_panel_mover(PDO $pdo, int $campo_id, int $dir): array
 }
 
 /**
+ * Reordena todos los campos de un grupo según la lista de IDs recibida
+ * (orden 10, 20, 30…). Devuelve ['ok'=>bool,'msg'=>string].
+ */
+function campo_panel_reordenar(PDO $pdo, array $ids, string $grupo): array
+{
+    if (!in_array($grupo, ['adjudicacion', 'contencion'], true)) {
+        return ['ok' => false, 'msg' => 'Grupo inválido.'];
+    }
+    $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($i) => $i > 0)));
+    if (!$ids) return ['ok' => false, 'msg' => 'No se recibieron campos para reordenar.'];
+
+    $st = $pdo->prepare("SELECT id FROM campos_panel WHERE activo = 1 AND grupo = ?");
+    $st->execute([$grupo]);
+    $validos = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    if (count($ids) !== count($validos) || array_diff($ids, $validos)) {
+        return ['ok' => false, 'msg' => 'La lista de campos no coincide con los del grupo.'];
+    }
+
+    try {
+        $pdo->beginTransaction();
+        $upd = $pdo->prepare("UPDATE campos_panel SET orden = ? WHERE id = ? AND grupo = ?");
+        foreach ($ids as $i => $id) {
+            $upd->execute([($i + 1) * 10, $id, $grupo]);
+        }
+        $pdo->commit();
+        return ['ok' => true, 'msg' => 'Orden guardado.'];
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) $pdo->rollBack();
+        return ['ok' => false, 'msg' => 'Error: ' . $e->getMessage()];
+    }
+}
+
+/**
  * Guarda el valor de un campo nuevo para un registro (upsert; vacío = borrar).
  * Devuelve true si el valor cambió.
  */

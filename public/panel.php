@@ -157,7 +157,6 @@ if ($vista === 'tabla') {
     $eventos_cal = panel_calendario_eventos($pdo, $campos, $filtros, $cal_campo, $cal_desde, $cal_hasta);
 }
 
-$total_registros = ($vista === 'tabla') ? count($registros) : panel_registros_contar($pdo, $campos, $filtros);
 $valores_nuevos = [];
 if ($vista === 'tabla' && $registros) {
     $valores_nuevos = registros_campos_cargar($pdo, array_map(fn($r) => (int)$r['id'], $registros));
@@ -182,7 +181,6 @@ require __DIR__ . '/../views/header.php';
       <div class="flex flex-wrap items-center gap-2">
         <a href="/panel.php?<?= e(http_build_query(array_merge($filtros_qs, ['vista' => 'tabla']))) ?>" class="vista-btn<?= $vista === 'tabla' ? ' vista-activa' : '' ?>">Tabla</a>
         <a href="/panel.php?<?= e(http_build_query(array_merge($filtros_qs, ['vista' => 'calendario', 'cal_campo' => $cal_campo, 'mes' => $mes]))) ?>" class="vista-btn<?= $vista === 'calendario' ? ' vista-activa' : '' ?>">Calendario</a>
-        <span class="ml-2 text-xs text-white/45"><?= (int)$total_registros ?> registro<?= $total_registros === 1 ? '' : 's' ?></span>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <a href="/exportar.php?<?= e(http_build_query(array_merge(['tipo' => 'csv'], $filtros_qs))) ?>" class="cta-sec h-10 px-4 text-[13px]">Exportar CSV</a>
@@ -190,10 +188,7 @@ require __DIR__ . '/../views/header.php';
         <a href="/exportar.php?<?= e(http_build_query(array_merge(['tipo' => 'sql'], $filtros_qs))) ?>" class="cta-sec h-10 px-4 text-[13px]">Exportar MySQL</a>
         <?php endif; ?>
         <?php if ($vista === 'tabla'): ?>
-        <button id="btn-columnas" type="button" class="cta-sec h-10 px-4 text-[13px]">
-          <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
-          Columnas
-        </button>
+        <button id="btn-columnas" type="button" class="cta-sec h-10 px-4 text-[13px]">Columnas</button>
         <?php endif; ?>
         <?php if (puede_editar_algo($u)): ?>
         <button type="button" id="btn-nuevo-registro" class="cta h-10 px-4 text-[13px]">
@@ -252,13 +247,12 @@ require __DIR__ . '/../views/header.php';
                 <div class="flex items-center justify-between gap-[6px] whitespace-nowrap">
                   <button type="button" class="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-[6px] text-left font-semibold text-white/80 transition hover:text-white" data-sort-col="<?= e($cl) ?>" title="Ordenar por <?= e((string)$c['etiqueta']) ?>" aria-label="Ordenar por <?= e((string)$c['etiqueta']) ?>">
                     <span class="truncate"><?= e((string)$c['etiqueta']) ?></span>
-                    <span class="sort-icon shrink-0 text-[11px] leading-none text-white/25" data-sort-icon aria-hidden="true">▲</span>
+                    <span class="sort-icon shrink-0 text-[10px] leading-none tracking-[-.08em] text-white/25" data-sort-icon aria-hidden="true">▲▼</span>
                   </button>
                   <button type="button" class="pin-menu-btn inline-flex h-5 w-5 shrink-0 items-center justify-center rounded text-[14px] leading-none text-white/50 transition hover:bg-white/10 hover:text-white <?= $clase_pin_btn ?>" data-pin-menu="<?= e($cl) ?>" data-fijada="<?= $es_fija ? '1' : '0' ?>" aria-haspopup="true" aria-expanded="false" aria-controls="pin-menu" aria-label="Opciones de fijado para <?= e((string)$c['etiqueta']) ?>" title="Fijar columna">⋮</button>
                 </div>
               </th>
               <?php endforeach; ?>
-              <th data-accion="1" class="sticky right-0 z-20 whitespace-nowrap border-b border-white/10 bg-grafito px-4 py-2 text-right text-[12px] font-semibold text-white/50">Abrir</th>
             </tr>
             <tr class="bg-white/[0.02]">
               <?php foreach ($cols_tabla as $c):
@@ -271,12 +265,11 @@ require __DIR__ . '/../views/header.php';
                 <input type="search" data-buscar-col="<?= e($cl) ?>" placeholder="Buscar…" size="1" class="block w-full min-w-0 rounded border border-white/10 bg-carbon/60 px-2 py-0.5 text-[11px] font-normal text-white outline-none placeholder:text-white/25 focus:border-acento/70" aria-label="Buscar en <?= e((string)$c['etiqueta']) ?>">
               </th>
               <?php endforeach; ?>
-              <th data-accion="1" class="sticky right-0 z-20 border-b border-white/5 bg-grafito"></th>
             </tr>
           </thead>
           <tbody>
             <?php if (!$registros): ?>
-              <tr><td colspan="<?= count($cols_tabla) + 1 ?>" class="px-4 py-10 text-center text-sm text-white/50">No hay registros para mostrar.</td></tr>
+              <tr><td colspan="<?= count($cols_tabla) ?>" class="px-4 py-10 text-center text-sm text-white/50">No hay registros para mostrar.</td></tr>
             <?php endif; ?>
             <?php foreach ($registros as $r):
               $rid = (int)$r['id'];
@@ -292,9 +285,6 @@ require __DIR__ . '/../views/header.php';
               ?>
               <td data-col="<?= e($cl) ?>"<?= $orden !== null ? ' data-orden="' . e($orden) . '"' : '' ?> class="<?= $es_fija ? 'sticky z-[5] bg-grafito ' : '' ?>max-w-[340px] truncate px-4 py-3 <?= $texto === '—' ? 'text-white/30' : 'text-white/85' ?>" title="<?= e($texto) ?>"><?= e($texto) ?></td>
               <?php endforeach; ?>
-              <td data-accion="1" class="sticky right-0 z-[5] whitespace-nowrap bg-grafito px-4 py-3 text-right">
-                <button type="button" class="mini-btn" data-abrir="<?= $rid ?>">Abrir</button>
-              </td>
             </tr>
             <?php endforeach; ?>
           </tbody>
@@ -485,7 +475,7 @@ require __DIR__ . '/../views/header.php';
 <!-- ===================== MODAL TARJETA ===================== -->
 <div id="modal" class="fixed inset-0 z-[80] hidden">
   <div id="modal-fondo" class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-  <div class="pointer-events-none absolute inset-0 flex items-start justify-center overflow-y-auto p-3 md:p-6">
+  <div id="modal-scroll" class="pointer-events-none absolute inset-0 flex items-start justify-center overflow-y-auto p-3 md:p-6">
     <div id="modal-body" class="pointer-events-auto relative w-full max-w-5xl"></div>
   </div>
 </div>
@@ -587,13 +577,14 @@ require __DIR__ . '/../views/header.php';
   if (tabla) {
     const tbody = tabla.querySelector('tbody');
     const ths = Array.from(tabla.querySelectorAll('thead tr:first-child th[data-col]'));
+    const filasOriginales = Array.from(tbody.querySelectorAll('tr[data-id]'));
     let sortEstado = { key: null, asc: true };
     const pintarIconosOrden = () => {
       ths.forEach(th => {
         const icono = th.querySelector('[data-sort-icon]');
         const activo = th.dataset.col === sortEstado.key;
         if (icono) {
-          icono.textContent = activo && !sortEstado.asc ? '▼' : '▲';
+          icono.textContent = !activo ? '▲▼' : (sortEstado.asc ? '▲' : '▼');
           icono.classList.toggle('text-acento', activo);
           icono.classList.toggle('text-white/25', !activo);
         }
@@ -630,10 +621,19 @@ require __DIR__ . '/../views/header.php';
       if (!btn) return;
       btn.addEventListener('click', () => {
         const key = th.dataset.col;
-        if (sortEstado.key === key) sortEstado.asc = !sortEstado.asc;
-        else sortEstado = { key: key, asc: true };
+        if (sortEstado.key !== key) {
+          sortEstado = { key: key, asc: true };
+        } else if (sortEstado.asc) {
+          sortEstado.asc = false;
+        } else {
+          sortEstado = { key: null, asc: true };
+        }
         pintarIconosOrden();
-        ordenar(key, sortEstado.asc, th.dataset.tipo);
+        if (sortEstado.key === null) {
+          filasOriginales.forEach(f => tbody.appendChild(f));
+        } else {
+          ordenar(key, sortEstado.asc, th.dataset.tipo);
+        }
       });
     });
 
@@ -798,6 +798,8 @@ require __DIR__ . '/../views/header.php';
     document.body.classList.add('overflow-hidden');
     const sc = modal.querySelector('[data-scroll-modal]');
     if (sc) sc.scrollTop = 0;
+    const modalScroll = document.getElementById('modal-scroll');
+    if (modalScroll) modalScroll.scrollTop = 0;
   };
   window.abrirTarjeta = async function (id, actualizarUrl = true) {
     try {
