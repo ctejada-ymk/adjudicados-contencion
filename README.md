@@ -5,23 +5,24 @@ Sistema de registro y seguimiento de casos de **Adjudicación** (campos 1–23) 
 ## Funcionalidades
 
 - **Panel** en `/panel.php` con dos vistas: **Tabla** (por defecto) y **Calendario** (`?vista=calendario`).
-- **Tarjeta** de cada registro en modal (`/registro.php?id=N&modal=1`) con pestañas horizontales centradas arriba (**Adjudicación/Contención**), historial de eventos y comentarios.
+- **Tarjeta** de cada registro en modal (`/registro.php?id=N&modal=1`) con pestañas horizontales centradas arriba (**Adjudicación/Contención**), historial de eventos y comentarios. La cabecera (código, nombre, fechas, Guardar/Eliminar/Cerrar) queda fija arriba con fondo sólido; el scroll es solo dentro del cuerpo de la tarjeta (barra roja personalizada) y el fondo bloquea su scroll mientras el modal está abierto.
 - **Roles**: Administrador, Editor de Adjudicación, Editor de Contención, Editor Global y Espectador.
-- **Historial de eventos** por registro: cada cambio de campo se registra con usuario, fecha/hora y valores anterior/nuevo; las variables se destacan en colores contrastantes.
+- **Historial de eventos** por registro: cada cambio de campo se registra con usuario, fecha/hora y valores anterior/nuevo. En la tarjeta el historial va arriba de los comentarios (una columna): usuario, valor anterior y fecha en negrita; campo y valor nuevo en rojo.
 - **Comentarios** en un único hilo por registro: cada comentario nuevo envía email a **todos los usuarios activos**.
 - **Filtros** (búsqueda general, rango de fecha de registro, filtros por campo de lista), filtros guardados, cajón de filtros ampliado con distribución en 2 columnas (`sm:grid-cols-2`).
-- **Columnas configurables**: cada columna tiene botones para ordenar (▲ ▼) y fijar a la izquierda (◄) o derecha (►); cajón simplificado a solo checkbox + ▲▼ mover.
+- **Columnas configurables**: encabezados con título clickeable para ordenar (`▲▼` tenue → `▲`/`▼` rojo → vuelve a `▲▼` y restaura el orden) y botón `⋮` para **Fijar a la izquierda / Fijar a la derecha / Desfijar**. Cajón simplificado a solo checkbox + reordenar con **arrastrar y soltar**. Sin columna "Abrir" ni contador de registros; toda la fila abre la tarjeta.
 - **Exportación CSV** y **exportación MySQL** (solo Administrador).
-- **Administración**: usuarios (aprobar, rechazar, crear, editar, eliminar), campos del panel (renombrar, reordenar, agregar y eliminar campos nuevos) y **Correo · diagnóstico** (SMTP cifrado en base, prueba de envío, últimos 30 correos, reintento de pendientes).
+- **Administración**: usuarios (aprobar, rechazar, crear, editar, eliminar), campos del panel (renombrar, agregar/eliminar campos nuevos y reordenar con **arrastrar y soltar**) y **Correo · diagnóstico** (SMTP cifrado en base, prueba de envío, últimos 30 correos, reintento de pendientes).
 - **Cuentas**: registro público con confirmación de email + aprobación del Administrador; recuperación de contraseña con enlace único; edición del perfil.
 - **Novedades**: `/novedades.php` muestra `NOVEDADES.md` renderizado.
+- **Carga y privacidad**: estilos críticos inline + fondo oscuro inmediato para evitar el destello sin CSS; `noindex, nofollow` (meta, `X-Robots-Tag` y `robots.txt`) por ser de uso interno.
 
 ## Cambios de la versión 1.0.1
 
-1. **Panel**: cada columna tiene botones de orden (▲ ▼) y fijación (◄ ►); toolbar reordenado a `Exportar CSV | Exportar MySQL | Columnas | Nuevo registro`.
-2. **Columnas drawer**: simplificado a solo checkbox + ▲▼ mover; removed "Fijar" checkbox; pinning lives in header buttons.
+1. **Panel**: toolbar reordenado a `Exportar CSV | Exportar MySQL | Columnas | Nuevo registro`.
+2. **Columnas drawer**: simplificado a solo checkbox + arrastrar y soltar para mover; pinning en el menú `⋮` del encabezado.
 3. **Administración de campos**: removed both descriptive texts; ID and calculated dates (45/60/65 días) blocked from editing; ID auto-generates randomly per record; dates computed `fecha_envio_30 → +15 → fecha_comunicacion_45 → +15 → fecha_60 → +15 → fecha_comunicacion_65`.
-4. **Popup card**: horizontal centered tabs (Adjudicación/Contención); single-row history/comments with highlighted contrasting colors; removed empty-comments and help texts; backdrop click close disabled.
+4. **Popup card**: horizontal centered tabs (Adjudicación/Contención); historial arriba de comentarios en una columna; removed empty-comments and help texts; backdrop click close disabled; cabecera fija y scroll interno.
 5. **Globales**: "Adjudicación y Contención" → "FADUA S.A."; "Fiat Fadua" → "Registos de Adjudicados y Contención - Plan de Ahorro Salta" (exact user text kept, "Registos").
 6. **Nuevo registro**: opens popup without creating DB row; only creates on save; closing without save doesn't persist.
 7. **Filtros drawer**: widened horizontally (`drawer-ancha` with `min(780px,100vw)`); fields displayed in 2 columns (`sm:grid-cols-2`).
