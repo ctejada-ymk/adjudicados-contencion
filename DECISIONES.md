@@ -120,6 +120,13 @@ Registro de las decisiones técnicas y de producto tomadas para este sistema, co
 - **Importación** por lotes de 30 filas (`importar_procesar_lote`) usando `registro_crear_con_cambios()`: cada registro genera código `REG-`, historial de creación/cambios, recálculo de fechas y valores de campos nuevos, respetando permisos. El cliente itera hasta `finalizado` mostrando barra de progreso; al terminar el servidor guarda un flash de sesión con el resultado y el cliente recarga el panel para mostrar la notificación.
 - **Límites y seguridad**: 5 MB, 5000 filas y 200 columnas; extensión `.csv`, `.xlsx` o `.xls`; el archivo se valida también por firma (ZIP/OLE) y nunca se guarda en `public/`. Todos los textos provenientes del archivo se renderizan con `textContent` o escape HTML para evitar XSS. Para `.xlsx` se requiere la extensión `zip` de PHP.
 
+## 15. Eliminación de varios registros
+
+- **Solo Administrador**, igual que la eliminación individual. Las casillas no se muestran a los demás roles y `public/eliminar_registros.php` lo valida en el servidor (POST + CSRF, respuesta JSON).
+- Los IDs viajan en un solo campo separado por comas (hasta 5000) para no depender de `max_input_vars`. El borrado corre en una transacción: se eliminan todos o ninguno.
+- La casilla del encabezado marca solo las filas visibles, y una fila que queda oculta por la búsqueda por columna se desmarca.
+- La columna de selección es fija a la izquierda; `aplicarFijas()` suma su ancho al desplazamiento de las columnas fijadas.
+
 ## Cambios de la versión 1.0.1 (aplicados en esta sesión)
 
 - **Panel**: toolbar ordenado a `Exportar CSV | Exportar MySQL | Columnas | Nuevo registro`.

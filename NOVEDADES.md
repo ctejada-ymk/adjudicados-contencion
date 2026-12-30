@@ -2,6 +2,14 @@
 
 Registro de cambios del sistema **FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta**. Se muestra dentro del sistema en **Novedades**.
 
+## v1.0.8 · 30/12/2026
+
+### Eliminar varios registros a la vez
+
+- El **Administrador** ahora ve una casilla en cada fila de la tabla y otra en el encabezado para seleccionar todas las filas visibles.
+- Al marcar filas aparece la cantidad seleccionada y el botón **Eliminar**, que pide confirmación y muestra los códigos antes de borrar.
+- Las filas ocultas por la búsqueda por columna se desmarcan: solo se elimina lo que está a la vista.
+
 ## v1.0.7 · 30/12/2026
 
 ### Importación de planillas con fórmulas

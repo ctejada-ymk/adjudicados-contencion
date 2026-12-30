@@ -181,6 +181,13 @@ require __DIR__ . '/../views/header.php';
       <div class="flex flex-wrap items-center gap-2">
         <a href="/panel.php?<?= e(http_build_query(array_merge($filtros_qs, ['vista' => 'tabla']))) ?>" class="vista-btn<?= $vista === 'tabla' ? ' vista-activa' : '' ?>">Tabla</a>
         <a href="/panel.php?<?= e(http_build_query(array_merge($filtros_qs, ['vista' => 'calendario', 'cal_campo' => $cal_campo, 'mes' => $mes]))) ?>" class="vista-btn<?= $vista === 'calendario' ? ' vista-activa' : '' ?>">Calendario</a>
+        <?php if ($vista === 'tabla' && es_admin($u)): ?>
+        <div id="sel-barra" class="hidden flex-wrap items-center gap-2 pl-1" role="status">
+          <span id="sel-cuenta" class="text-[13px] text-white/70"></span>
+          <button type="button" id="btn-eliminar-sel" class="cta-sec h-10 border-rose-500/30 px-4 text-[13px] text-rose-300 hover:border-rose-400/60 hover:bg-rose-500/10 hover:text-rose-200">Eliminar</button>
+          <button type="button" id="btn-quitar-sel" class="text-xs text-white/55 underline-offset-2 hover:text-white hover:underline">Quitar selección</button>
+        </div>
+        <?php endif; ?>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <?php if (puede_editar_algo($u)): ?>
@@ -240,6 +247,11 @@ require __DIR__ . '/../views/header.php';
           data-pin-der="<?= e(json_encode(array_values(array_intersect($columnas_activas, $columnas_fijas_der)))) ?>">
           <thead class="sticky top-0 z-10 bg-grafito/95 backdrop-blur">
             <tr>
+              <?php if (es_admin($u)): ?>
+              <th data-sel class="sticky left-0 z-20 w-11 border-b border-white/10 bg-grafito p-0">
+                <label class="flex cursor-pointer items-center justify-center px-3 py-2"><input type="checkbox" id="sel-todas" autocomplete="off" class="h-4 w-4 accent-acento" aria-label="Seleccionar todas las filas visibles" title="Seleccionar todas las filas visibles"></label>
+              </th>
+              <?php endif; ?>
               <?php foreach ($cols_tabla as $c):
                 $cl = (string)$c['clave'];
                 $es_fija_izq = in_array($cl, $columnas_fijas, true);
@@ -261,6 +273,7 @@ require __DIR__ . '/../views/header.php';
               <?php endforeach; ?>
             </tr>
             <tr class="bg-white/[0.02]">
+              <?php if (es_admin($u)): ?><th data-sel class="sticky left-0 z-20 border-b border-white/5 bg-grafito"></th><?php endif; ?>
               <?php foreach ($cols_tabla as $c):
                 $cl = (string)$c['clave'];
                 $es_fija_izq = in_array($cl, $columnas_fijas, true);
@@ -275,13 +288,18 @@ require __DIR__ . '/../views/header.php';
           </thead>
           <tbody>
             <?php if (!$registros): ?>
-              <tr><td colspan="<?= count($cols_tabla) ?>" class="px-4 py-10 text-center text-sm text-white/50">No hay registros para mostrar.</td></tr>
+              <tr><td colspan="<?= count($cols_tabla) + (es_admin($u) ? 1 : 0) ?>" class="px-4 py-10 text-center text-sm text-white/50">No hay registros para mostrar.</td></tr>
             <?php endif; ?>
             <?php foreach ($registros as $r):
               $rid = (int)$r['id'];
               $vn = $valores_nuevos[$rid] ?? [];
             ?>
-            <tr data-id="<?= $rid ?>" class="cursor-pointer border-b border-white/5 transition hover:bg-acento/[0.06]">
+            <tr data-id="<?= $rid ?>" data-codigo="<?= e((string)$r['codigo']) ?>" class="cursor-pointer border-b border-white/5 transition hover:bg-acento/[0.06]">
+              <?php if (es_admin($u)): ?>
+              <td data-sel class="sticky left-0 z-[5] bg-grafito p-0">
+                <label class="flex cursor-pointer items-center justify-center px-3 py-3"><input type="checkbox" data-sel-fila autocomplete="off" class="h-4 w-4 accent-acento" aria-label="Seleccionar <?= e((string)$r['codigo']) ?>"></label>
+              </td>
+              <?php endif; ?>
               <?php foreach ($cols_tabla as $c):
                 $cl = (string)$c['clave'];
                 $texto = campo_panel_valor($c, $r, $vn);
@@ -839,7 +857,9 @@ require __DIR__ . '/../views/header.php';
         c.style.left = '';
         c.style.right = '';
       });
-      let offsetIzq = 0;
+      // La columna de selección (solo Administrador) siempre queda primera a la izquierda.
+      const thSel = tabla.querySelector('thead tr:first-child th[data-sel]');
+      let offsetIzq = thSel ? thSel.getBoundingClientRect().width : 0;
       izq.forEach(cl => {
         const th = primerTh(cl);
         if (!th) return;
@@ -865,6 +885,65 @@ require __DIR__ . '/../views/header.php';
     window.addEventListener('load', aplicarFijas);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(aplicarFijas);
 
+    // Selección de filas y eliminación en grupo (solo Administrador).
+    const selTodas = document.getElementById('sel-todas');
+    const checksFila = Array.from(tbody.querySelectorAll('[data-sel-fila]'));
+    const actualizarSeleccion = () => {
+      if (!selTodas) return;
+      let visibles = 0;
+      let marcadas = 0;
+      checksFila.forEach(chk => {
+        const tr = chk.closest('tr');
+        const visible = !tr.classList.contains('hidden');
+        // Una fila oculta por la búsqueda nunca queda seleccionada: no se borra lo que no se ve.
+        if (!visible) chk.checked = false;
+        if (visible) visibles++;
+        if (chk.checked) marcadas++;
+        tr.classList.toggle('bg-acento/10', chk.checked);
+      });
+      selTodas.checked = visibles > 0 && marcadas === visibles;
+      selTodas.indeterminate = marcadas > 0 && marcadas < visibles;
+      selTodas.disabled = visibles === 0;
+      const barra = document.getElementById('sel-barra');
+      barra.classList.toggle('hidden', marcadas === 0);
+      barra.classList.toggle('flex', marcadas > 0);
+      document.getElementById('sel-cuenta').textContent = marcadas + (marcadas === 1 ? ' seleccionado' : ' seleccionados');
+    };
+    if (selTodas) {
+      const marcarVisibles = (valor) => {
+        checksFila.forEach(chk => { if (!chk.closest('tr').classList.contains('hidden')) chk.checked = valor; });
+        actualizarSeleccion();
+      };
+      selTodas.addEventListener('change', () => marcarVisibles(selTodas.checked));
+      checksFila.forEach(chk => chk.addEventListener('change', actualizarSeleccion));
+      document.getElementById('btn-quitar-sel').addEventListener('click', () => marcarVisibles(false));
+      const btnEliminarSel = document.getElementById('btn-eliminar-sel');
+      btnEliminarSel.addEventListener('click', async () => {
+        const filas = checksFila.filter(chk => chk.checked).map(chk => chk.closest('tr'));
+        if (!filas.length) return;
+        const codigos = filas.slice(0, 10).map(tr => tr.dataset.codigo).join(', ') + (filas.length > 10 ? ' y ' + (filas.length - 10) + ' más' : '');
+        const pregunta = filas.length === 1 ? '¿Eliminar definitivamente 1 registro?' : '¿Eliminar definitivamente ' + filas.length + ' registros?';
+        if (!confirm(pregunta + '\n\n' + codigos + '\n\nSe borran también su historial y sus comentarios. No se puede deshacer.')) return;
+        const fd = new FormData();
+        fd.append('csrf', csrf);
+        fd.append('ids', filas.map(tr => tr.dataset.id).join(','));
+        btnEliminarSel.disabled = true;
+        try {
+          const resp = await fetch('/eliminar_registros.php', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch' } });
+          const j = await resp.json();
+          if (!j.ok) { alert(j.msg || 'No se pudieron eliminar los registros.'); btnEliminarSel.disabled = false; return; }
+          const p = new URLSearchParams(window.location.search);
+          p.delete('abrir');
+          p.delete('nuevo');
+          const qs = p.toString();
+          window.location.href = panelBase + (qs ? '?' + qs : '');
+        } catch (err) {
+          alert('No se pudieron eliminar los registros. ' + err.message);
+          btnEliminarSel.disabled = false;
+        }
+      });
+    }
+
     const aplicarBusquedaColumnas = () => {
       const busquedas = {};
       tabla.querySelectorAll('[data-buscar-col]').forEach(inp => {
@@ -883,6 +962,7 @@ require __DIR__ . '/../views/header.php';
       });
       const aviso = document.getElementById('tabla-vacia');
       if (aviso) aviso.classList.toggle('hidden', visibles > 0 || tbody.querySelectorAll('tr[data-id]').length === 0);
+      actualizarSeleccion();
     };
     tabla.querySelectorAll('[data-buscar-col]').forEach(inp => inp.addEventListener('input', aplicarBusquedaColumnas));
   }
@@ -1007,7 +1087,7 @@ require __DIR__ . '/../views/header.php';
     const btn = e.target.closest('[data-abrir]');
     if (btn) { e.preventDefault(); window.abrirTarjeta(btn.dataset.abrir); return; }
     const tr = e.target.closest('#tabla-panel tbody tr[data-id]');
-    if (tr && !e.target.closest('button, a, input, select, textarea')) {
+    if (tr && !e.target.closest('button, a, input, select, textarea, [data-sel]')) {
       window.abrirTarjeta(tr.dataset.id);
     }
   });
