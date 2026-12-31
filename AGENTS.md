@@ -44,7 +44,7 @@ Sistema interno de **Adjudicación y Contención** (Fiat Fadua): PHP 8.3+ puro s
 | Importación CSV/XLSX/XLS (guía: `IMPORTACION.md`) | `public/importar.php`, `src/importar.php`, `src/importar_lectores.php` |
 | Administración | `public/administracion/{campos,correo,copias}.php`, `public/administracion/usuarios/*.php` |
 | Cron de correos y de la copia semanal | `bin/reintentar_correos.php` |
-| Copia de seguridad por email | `src/copias.php`, `public/administracion/copias.php` |
+| Copia de seguridad por email | `src/copias.php`, `src/copias_excel.php`, `public/administracion/copias.php` |
 | Esquema y seed | `database/esquema.sql`, `database/seed.sql` |
 
 ## Flujo de la tarjeta (importante)

@@ -2,6 +2,13 @@
 
 Registro de cambios del sistema **FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta**. Se muestra dentro del sistema en **Novedades**.
 
+## v1.0.14 · 30/12/2026
+
+### Copia de seguridad también en Excel
+
+- El ZIP semanal ahora trae, además de la base, un **Excel** con cuatro hojas: Registros, Comentarios, Historial y Usuarios (sin contraseñas).
+- El Excel es para consultar los datos; para restaurar el sistema se usa el archivo `.sql`.
+
 ## v1.0.13 · 30/12/2026
 
 ### Hora correcta en historial y comentarios

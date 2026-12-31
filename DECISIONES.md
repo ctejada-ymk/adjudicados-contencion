@@ -130,6 +130,7 @@ Registro de las decisiones técnicas y de producto tomadas para este sistema, co
 ## 16. Copia de seguridad semanal por email
 
 - **Decisión**: `src/copias.php` vuelca toda la base en SQL (sin `mysqldump`, que puede no estar en el hosting) y la envía como ZIP cifrado con AES-256. La contraseña es obligatoria porque la copia lleva datos de clientes; nunca sale sin cifrar.
+- **Excel** (`src/copias_excel.php`): va en el mismo ZIP cifrado, solo para consulta. Se escribe sin librerías y en memoria (`ZipArchive` obligaría a dejarlo sin cifrar en disco). Las fechas son fechas de Excel y el resto es texto. No lleva hashes de contraseñas. Si falla o no entra en el email, la copia SQL sale igual y el correo lo avisa.
 - **Disparo**: la llama el mismo cron `bin/reintentar_correos.php`, para no sumar otra tarea. Sale en la primera ejecución desde el lunes a las 06:00 (o apenas se activa, si nunca hubo una) y, si falla, se reintenta cada una hora.
 - **Sin cola**: `correos` no guarda adjuntos, así que la copia se envía directo y solo se anota si salió. El último error queda en `configuracion_sistema`.
 - **No se guarda en el servidor ni en Git**: el SQL se arma en memoria; el ZIP ya cifrado pasa por el temporal del sistema (fuera de la web) y se borra enseguida. Solo existe como adjunto del email.

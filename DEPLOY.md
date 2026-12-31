@@ -147,7 +147,7 @@ La envía este mismo cron, sin crear otro. Se activa en **Administración → Co
 
 Para restaurar (reemplaza **todos** los datos actuales de esas tablas):
 
-1. Abrir el ZIP con 7-Zip o WinRAR y extraer el `.sql` (el explorador de Windows no abre este cifrado).
+1. Abrir el ZIP con 7-Zip o WinRAR y extraer el `.sql` (el `.xlsx` es solo para consulta; el explorador de Windows no abre este cifrado).
 2. En phpMyAdmin, elegir la base → **Importar** → el `.sql`.
 3. Si se reinstaló en otro servidor con otra `app.secret_key`, volver a cargar la contraseña SMTP y la de la copia.
 

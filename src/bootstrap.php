@@ -32,6 +32,7 @@ require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/ajustes.php';
 require_once __DIR__ . '/mail.php';
 require_once __DIR__ . '/copias.php';
+require_once __DIR__ . '/copias_excel.php';
 require_once __DIR__ . '/preferencias.php';
 require_once __DIR__ . '/campos_panel.php';
 require_once __DIR__ . '/consultas.php';

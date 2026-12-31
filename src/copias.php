@@ -1,8 +1,8 @@
 <?php
 // Copia de seguridad semanal de la base, enviada por email.
-// - La copia es un volcado SQL de toda la base dentro de un ZIP cifrado con
-//   contraseña (AES-256). Nunca se envía sin cifrar.
-// - No queda guardada en el servidor: el SQL se arma en memoria y el ZIP cifrado
+// - La copia es un ZIP cifrado con contraseña (AES-256) con dos archivos: el
+//   volcado SQL de toda la base (para restaurar) y un Excel (para consultar). Nunca se envía sin cifrar.
+// - No queda guardada en el servidor: el SQL y el Excel se arman en memoria y el ZIP cifrado
 //   (ZipArchive necesita un archivo) se borra del temporal del sistema al leerlo.
 // - La dispara el cron de correos (bin/reintentar_correos.php): una por semana,
 //   desde los lunes a las 06:00. Si falla, se reintenta cada una hora.
@@ -114,33 +114,28 @@ function copia_volcar_sql(PDO $pdo): string
 }
 
 /**
- * Genera la copia y devuelve el contenido del ZIP cifrado.
+ * Devuelve el contenido de un ZIP cifrado con $archivos (nombre => contenido).
  */
-function copia_generar_zip(PDO $pdo, string $clave, string $nombre): string
+function copia_generar_zip(array $archivos, string $clave): string
 {
     if (!class_exists('ZipArchive')) throw new RuntimeException('Falta la extensión zip de PHP.');
     if ($clave === '') throw new RuntimeException('No se pudo leer la contraseña de la copia. Volvé a guardarla.');
 
-    @ini_set('memory_limit', '512M');
     $zip = tempnam(sys_get_temp_dir(), 'copia');
     // También se borra si PHP se corta por un error fatal o por tiempo.
     register_shutdown_function(static function () use ($zip): void { @unlink($zip); });
     try {
         $z = new ZipArchive();
-        if ($z->open($zip, ZipArchive::OVERWRITE) !== true
-            || !$z->addFromString($nombre . '.sql', copia_volcar_sql($pdo))
-            || !$z->setEncryptionName($nombre . '.sql', ZipArchive::EM_AES_256, $clave)
-            || !$z->close()) {
-            throw new RuntimeException('No se pudo crear el ZIP cifrado de la copia.');
+        $ok = $z->open($zip, ZipArchive::OVERWRITE) === true;
+        foreach ($archivos as $nombre => $contenido) {
+            $ok = $ok && $z->addFromString($nombre, $contenido) && $z->setEncryptionName($nombre, ZipArchive::EM_AES_256, $clave);
         }
+        if (!$ok || !$z->close()) throw new RuntimeException('No se pudo crear el ZIP cifrado de la copia.');
         $datos = (string)file_get_contents($zip);
     } finally {
         @unlink($zip);
     }
     if ($datos === '') throw new RuntimeException('El ZIP de la copia quedó vacío.');
-    if (strlen($datos) > COPIA_MAX_BYTES) {
-        throw new RuntimeException('La copia pesa ' . round(strlen($datos) / 1048576, 1) . ' MB y no entra en un email.');
-    }
     return $datos;
 }
 
@@ -162,13 +157,34 @@ function copia_enviar(PDO $pdo): array
         ajuste_set($pdo, 'copia_intento', date('Y-m-d H:i:s'));
         try {
             $nombre = 'copia_adjudicados_' . date('Y-m-d_Hi');
-            $zip = copia_generar_zip($pdo, $cfg['clave'], $nombre);
+            @ini_set('memory_limit', '512M');
+            $archivos = [$nombre . '.sql' => copia_volcar_sql($pdo)];
+            // El SQL es la copia que restaura el sistema: un problema con el Excel no la frena.
+            $aviso = '';
+            try {
+                $archivos[$nombre . '.xlsx'] = copia_generar_excel($pdo);
+            } catch (Throwable $e) {
+                $aviso = 'No se pudo incluir el Excel: ' . $e->getMessage() . '.';
+            }
+            $zip = copia_generar_zip($archivos, $cfg['clave']);
+            if (strlen($zip) > COPIA_MAX_BYTES && $aviso === '') {
+                $aviso = 'No se incluyó el Excel porque el archivo superaba el tamaño máximo de un email.';
+                unset($archivos[$nombre . '.xlsx']);
+                $zip = copia_generar_zip($archivos, $cfg['clave']);
+            }
+            if (strlen($zip) > COPIA_MAX_BYTES) {
+                throw new RuntimeException('La copia pesa ' . round(strlen($zip) / 1048576, 1) . ' MB y no entra en un email.');
+            }
+            unset($archivos);
             $registros = (int)$pdo->query('SELECT COUNT(*) FROM registros')->fetchColumn();
             $peso = number_format(strlen($zip) / 1024, 0, ',', '.') . ' KB';
             $cuerpo = correo_plantilla(
                 'Copia de seguridad semanal',
                 '<p>Va adjunta la copia completa de la base del ' . e(fmt_datetime(date('Y-m-d H:i:s'))) . '.</p>'
                 . '<p>Registros: <strong>' . $registros . '</strong> · Tamaño: <strong>' . e($peso) . '</strong></p>'
+                . ($aviso !== ''
+                    ? '<p style="color:#FCD34D;">' . e($aviso) . ' La copia de la base (.sql) sí está completa.</p>'
+                    : '<p>El <strong>.xlsx</strong> es para consultar los datos en Excel; el <strong>.sql</strong>, para restaurar el sistema.</p>')
                 . '<p>El archivo está protegido con la contraseña definida en <strong>Administración → Copia de seguridad</strong>. Se abre con 7-Zip o WinRAR.</p>',
                 'Contiene datos de clientes: no reenvíes este correo.'
             );
@@ -182,7 +198,7 @@ function copia_enviar(PDO $pdo): array
         }
         ajuste_set($pdo, 'copia_ultima', date('Y-m-d H:i:s'));
         ajuste_borrar($pdo, 'copia_error');
-        return [true, 'Copia enviada a ' . $cfg['email'] . ' (' . $peso . ').'];
+        return [true, 'Copia enviada a ' . $cfg['email'] . ' (' . $peso . ').' . ($aviso !== '' ? ' ' . $aviso : '')];
     } finally {
         $pdo->query("SELECT RELEASE_LOCK($candado)")->fetchColumn();
     }

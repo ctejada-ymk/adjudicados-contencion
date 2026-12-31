@@ -112,7 +112,7 @@ require __DIR__ . '/../../views/header.php';
     </div>
 
     <div class="ayuda mt-6 text-xs leading-relaxed">
-      <strong class="text-white/80">Guardá la contraseña fuera del sistema.</strong> Sin ella no se puede abrir ninguna copia. El archivo incluye todos los registros, comentarios, historial, campos y usuarios, y se abre con 7-Zip o WinRAR. Solo viaja adjunto en el email: no queda guardado en el servidor.
+      <strong class="text-white/80">Guardá la contraseña fuera del sistema.</strong> Sin ella no se puede abrir ninguna copia. El ZIP se abre con 7-Zip o WinRAR y trae dos archivos: un <strong>Excel</strong> para consultar registros, comentarios, historial y usuarios, y un <strong>.sql</strong> con la base completa para restaurar el sistema. Solo viaja adjunto en el email: no queda guardado en el servidor.
     </div>
   </div>
 </section>
