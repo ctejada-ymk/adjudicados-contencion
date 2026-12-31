@@ -142,6 +142,13 @@ Registro de las decisiones técnicas y de producto tomadas para este sistema, co
 - `config/database.php` fija `time_zone` en cada conexión con el desplazamiento de `app.timezone`, para que `NOW()`/`CURRENT_TIMESTAMP` coincidan con `date()` de PHP. El MySQL de Hostinger está en UTC.
 - Los `DATETIME` guardados antes de la v1.0.13 por la base quedaron en UTC (+3 h) y no se convirtieron.
 
+## 18. Edición directa en la tabla
+
+- `public/guardar_celda.php` guarda **un** campo y pasa por `registro_guardar_cambios()`, igual que la tarjeta: mismos permisos, validación, historial y recálculo de fechas. El HTML solo decide qué celdas se ven editables.
+- **Conflictos**: se envía el valor que mostraba la celda; si en la base ya hay otro, responde 409, no guarda y la celda pasa a mostrar el actual.
+- **Un clic edita**, así que en las celdas editables ya no abre la tarjeta: la abren el ID, las celdas no editables y, si el ID está oculto y la primera celda es editable, un botón en ella. Para un Espectador toda la fila sigue abriendo la tarjeta.
+- No se recarga la página al guardar, para no perder el orden, la búsqueda ni el scroll. La fila no se reordena hasta volver a ordenar.
+
 ## Cambios de la versión 1.0.1 (aplicados en esta sesión)
 
 - **Panel**: toolbar ordenado a `Exportar CSV | Exportar MySQL | Columnas | Nuevo registro`.

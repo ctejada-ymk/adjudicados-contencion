@@ -2,6 +2,15 @@
 
 Registro de cambios del sistema **FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta**. Se muestra dentro del sistema en **Novedades**.
 
+## v1.0.15 · 30/12/2026
+
+### Edición directa en la tabla
+
+- Hacé clic en una celda para cambiar su valor **sin abrir la tarjeta**. Solo se editan los campos permitidos para tu rol.
+- **Enter** o hacer clic afuera guarda, **Esc** cancela y **Tab** guarda y pasa a la celda siguiente. En textos largos, **Shift + Enter** agrega un renglón.
+- Para abrir la tarjeta, hacé clic en el **ID**. Si esa columna está oculta, usá el ícono que aparece al inicio de la fila.
+- Cada cambio queda en el historial. Si otra persona modificó el mismo dato mientras tanto, el sistema avisa y no lo pisa.
+
 ## v1.0.14 · 30/12/2026
 
 ### Copia de seguridad también en Excel

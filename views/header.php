@@ -88,6 +88,11 @@ if (!headers_sent()) {
     #tabla-panel th.col-fija { background-color: #1F1F21; box-shadow: 0 -2px 0 #1F1F21, inset 1px 0 0 #2C2C2F, inset -1px 0 0 #2C2C2F; }
     #tabla-panel tbody tr:hover td.col-fija,
     #tabla-panel tbody tr:has([data-sel-fila]:checked) td.col-fija { background-color: #2E1D1F; }
+    /* Edición directa en la tabla. */
+    #tabla-panel td.celda-editable { cursor: text; }
+    #tabla-panel td.celda-editable:not(.editando):hover { outline: 1px solid rgba(239,68,68,.55); outline-offset: -2px; }
+    #tabla-panel td.editando { max-width: none; overflow: visible; white-space: normal; padding: 6px 8px; }
+    #tabla-panel td.celda-guardada { outline: 1px solid rgba(52,211,153,.8); outline-offset: -2px; }
     [hidden] { display: none !important; }
     .pantalla { animation: subir .7s cubic-bezier(.2,.7,.2,1) both; }
     @keyframes subir { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }

@@ -239,7 +239,17 @@ require __DIR__ . '/../views/header.php';
   <div class="flex min-h-0 flex-1 flex-col overflow-auto px-4 pb-4 pt-4 md:px-6">
     <?php if (!$cols_tabla): ?>
       <div class="glass p-8 text-center text-sm text-white/60">No hay columnas visibles. Abrí <strong>Columnas</strong> y elegí al menos una.</div>
-    <?php else: ?>
+    <?php else:
+      // Celdas que este usuario puede editar sin abrir la tarjeta.
+      $claves_editables = [];
+      foreach ($cols_tabla as $c) {
+          if (puede_editar_campo($u, $c) && !campo_panel_bloqueado($c)) $claves_editables[(string)$c['clave']] = true;
+      }
+      // El clic en una celda editable no abre la tarjeta: la abre el ID y, si esa
+      // columna está oculta, un botón en la primera celda.
+      $claves_tabla = array_map(fn($c) => (string)$c['clave'], array_values($cols_tabla));
+      $clave_abrir = !in_array('id_registro', $claves_tabla, true) && isset($claves_editables[$claves_tabla[0]]) ? $claves_tabla[0] : '';
+    ?>
     <div class="glass flex min-h-0 flex-col overflow-hidden [@media(max-height:600px)]:min-h-[16rem]">
       <div class="min-h-0 overflow-auto">
         <table id="tabla-panel" class="w-full border-separate border-spacing-0 text-left text-[13px]"
@@ -261,7 +271,7 @@ require __DIR__ . '/../views/header.php';
                 $clase_pin_btn = $es_fija ? 'opacity-100 text-acento' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100';
                 $lado_pin = $es_fija_izq ? 'izq' : ($es_fija_der ? 'der' : '');
               ?>
-              <th data-col="<?= e($cl) ?>" data-tipo="<?= e((string)$c['tipo']) ?>" data-fijada="<?= $lado_pin ?>" aria-sort="none" class="group <?= $clase_pin ?> whitespace-nowrap border-b border-white/10 px-3 py-2 text-left text-[12px] font-semibold text-white/80">
+              <th data-col="<?= e($cl) ?>" data-tipo="<?= e((string)$c['tipo']) ?>" data-fijada="<?= $lado_pin ?>"<?php if (isset($claves_editables[$cl])): ?> data-editable="1" data-etiqueta="<?= e((string)$c['etiqueta']) ?>" data-max="<?= campo_panel_max_largo($c) ?>" data-opciones="<?= e((string)json_encode(campo_panel_opciones($c), JSON_UNESCAPED_UNICODE)) ?>"<?php endif; ?> aria-sort="none" class="group <?= $clase_pin ?> whitespace-nowrap border-b border-white/10 px-3 py-2 text-left text-[12px] font-semibold text-white/80">
                 <div class="flex items-center justify-between gap-[6px] whitespace-nowrap">
                   <button type="button" class="flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-[6px] text-left font-semibold text-white/80 transition hover:text-white" data-sort-col="<?= e($cl) ?>" title="Ordenar por <?= e((string)$c['etiqueta']) ?>" aria-label="Ordenar por <?= e((string)$c['etiqueta']) ?>">
                     <span class="truncate"><?= e((string)$c['etiqueta']) ?></span>
@@ -307,7 +317,7 @@ require __DIR__ . '/../views/header.php';
                 // Valor crudo para ordenar: las fechas visibles (dd/mm/aaaa) no se ordenan bien como texto.
                 $orden = in_array((string)$c['tipo'], ['fecha', 'numero'], true) ? trim(campo_panel_valor_crudo($c, $r, $vn)) : null;
               ?>
-              <td data-col="<?= e($cl) ?>"<?= $orden !== null ? ' data-orden="' . e($orden) . '"' : '' ?> class="<?= $es_fija ? 'col-fija sticky z-[5] ' : '' ?>max-w-[340px] truncate px-4 py-3 <?= $texto === '—' ? 'text-white/30' : 'text-white/85' ?>" title="<?= e($texto) ?>"><?= e($texto) ?></td>
+              <td data-col="<?= e($cl) ?>"<?= $orden !== null ? ' data-orden="' . e($orden) . '"' : '' ?> class="<?= $es_fija ? 'col-fija sticky z-[5] ' : '' ?><?= isset($claves_editables[$cl]) ? 'celda-editable ' : '' ?>max-w-[340px] truncate px-4 py-3 <?= $cl === 'id_registro' && $claves_editables ? 'font-medium text-acentoClaro' : ($texto === '—' ? 'text-white/30' : 'text-white/85') ?>" title="<?= $cl === 'id_registro' && $claves_editables ? 'Abrir tarjeta' : e($texto) ?>"><?php if ($cl === $clave_abrir): ?><button type="button" data-abrir="<?= $rid ?>" class="mr-2 inline-flex h-5 w-5 items-center justify-center rounded align-middle text-acentoClaro transition hover:bg-white/10" title="Abrir tarjeta" aria-label="Abrir tarjeta de <?= e((string)$r['codigo']) ?>"><svg viewBox="0 0 24 24" class="h-3.5 w-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button><?php endif; ?><?= e($texto) ?></td>
               <?php endforeach; ?>
             </tr>
             <?php endforeach; ?>
@@ -945,6 +955,170 @@ require __DIR__ . '/../views/header.php';
       });
     }
 
+    // ---------- Edición directa en la celda ----------
+    // Un clic abre el editor. Enter o salir de la celda guarda, Esc cancela y
+    // Tab guarda y pasa a la siguiente. El permiso real lo valida el servidor.
+    const infoCol = {};
+    ths.forEach(th => {
+      if (th.dataset.editable !== '1') return;
+      infoCol[th.dataset.col] = { tipo: th.dataset.tipo, max: Number(th.dataset.max), opciones: JSON.parse(th.dataset.opciones || '[]'), etiqueta: th.dataset.etiqueta };
+    });
+    const avisar = (msg) => {
+      document.getElementById('aviso-celda')?.remove();
+      const d = document.createElement('div');
+      d.id = 'aviso-celda';
+      d.setAttribute('role', 'alert');
+      d.className = 'fixed left-1/2 top-4 z-[100] w-[min(92vw,560px)] -translate-x-1/2 rounded-lg border border-rose-400/40 bg-[#1a0b0d]/95 px-5 py-3 text-sm font-medium text-rose-200 shadow-[0_18px_45px_-12px_rgba(0,0,0,0.85)]';
+      d.textContent = msg;
+      document.body.appendChild(d);
+      setTimeout(() => d.remove(), 6000);
+    };
+    const pintarCelda = (td, celda) => {
+      const abrir = td.querySelector('[data-abrir]');
+      const vacia = celda.texto === '—';
+      td.textContent = celda.texto;
+      if (abrir) td.prepend(abrir);
+      td.title = celda.texto;
+      td.classList.toggle('text-white/30', vacia);
+      td.classList.toggle('text-white/85', !vacia);
+      if (td.dataset.orden !== undefined) td.dataset.orden = celda.crudo.trim();
+    };
+    const crearEditor = (info, crudo) => {
+      let caja, leer;
+      if (info.tipo === 'checkbox') {
+        const marcadas = crudo.split(',').map(s => s.trim()).filter(Boolean);
+        caja = document.createElement('div');
+        // Con tabindex, un clic en una etiqueta deja el foco dentro del editor.
+        caja.tabIndex = -1;
+        caja.className = 'max-h-48 min-w-[190px] overflow-auto rounded-md border border-acento/70 bg-carbon p-2 outline-none';
+        [...new Set([...info.opciones, ...marcadas])].forEach(op => {
+          const l = document.createElement('label');
+          l.className = 'flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-xs text-white/85 hover:bg-white/5';
+          const c = document.createElement('input');
+          c.type = 'checkbox'; c.value = op; c.checked = marcadas.includes(op);
+          c.className = 'h-3.5 w-3.5 shrink-0 accent-acento';
+          l.append(c, op);
+          caja.append(l);
+        });
+        leer = () => Array.from(caja.querySelectorAll('input:checked'), c => c.value).join(', ');
+      } else {
+        if (info.tipo === 'lista') {
+          caja = document.createElement('select');
+          caja.add(new Option('—', ''));
+          [...new Set([...info.opciones, ...(crudo ? [crudo] : [])])].forEach(op => caja.add(new Option(op, op)));
+        } else if (info.tipo === 'texto_largo') {
+          caja = document.createElement('textarea');
+          caja.rows = 4;
+        } else {
+          caja = document.createElement('input');
+          // Los números van como texto: type=number descarta los que tienen coma.
+          caja.type = info.tipo === 'fecha' ? 'date' : (info.tipo === 'telefono' ? 'tel' : 'text');
+          if (info.tipo === 'numero') caja.inputMode = 'decimal';
+        }
+        if (info.max && info.tipo !== 'lista' && info.tipo !== 'fecha') caja.maxLength = info.max;
+        caja.value = crudo;
+        caja.className = 'campo mt-0 px-2 py-1.5 text-xs ' + (info.tipo === 'texto_largo' ? 'min-w-[280px] resize-y' : 'min-w-[140px]');
+        leer = () => caja.value;
+      }
+      caja.setAttribute('aria-label', info.etiqueta);
+      return { caja, leer };
+    };
+    const editarCelda = (td) => {
+      const info = infoCol[td.dataset.col];
+      if (!info || td.classList.contains('editando')) return;
+      const crudo = info.tipo === 'fecha' ? (td.dataset.orden || '') : (td.textContent === '—' ? '' : td.textContent);
+      const previo = Array.from(td.childNodes);
+      const { caja, leer } = crearEditor(info, crudo);
+      const inicial = leer();
+      let guardando = false;
+      let cerrado = false;
+      const cerrar = () => {
+        if (cerrado) return;
+        cerrado = true;
+        document.getElementById('aviso-celda')?.remove();
+        td.classList.remove('editando');
+        td.replaceChildren(...previo);
+        aplicarFijas();
+      };
+      const fallar = (msg) => {
+        caja.classList.add('!border-rose-500');
+        avisar(msg);
+      };
+      const guardar = async () => {
+        if (guardando || cerrado) return;
+        if (caja.validity && caja.validity.badInput) { fallar('La fecha de «' + info.etiqueta + '» está incompleta.'); return; }
+        if (leer() === inicial) { cerrar(); return; }
+        guardando = true;
+        td.classList.add('opacity-50');
+        const fd = new FormData();
+        fd.append('csrf', csrf);
+        fd.append('registro_id', td.parentElement.dataset.id);
+        fd.append('clave', td.dataset.col);
+        fd.append('anterior', crudo);
+        fd.append('valor', leer());
+        try {
+          // keepalive: si se cambia de página justo al guardar, el pedido igual llega.
+          const resp = await fetch('/guardar_celda.php', { method: 'POST', body: fd, headers: { 'X-Requested-With': 'fetch' }, keepalive: true });
+          if (resp.redirected) { fallar('Tu sesión expiró. Recargá la página para ingresar de nuevo.'); return; }
+          const j = await resp.json();
+          if (!j.ok && !j.celdas) { fallar(j.msg || 'No se pudo guardar.'); return; }
+          cerrar();
+          Object.entries(j.celdas).forEach(([clave, celda]) => {
+            const otra = td.parentElement.querySelector('td[data-col="' + clave + '"]');
+            if (otra && !otra.classList.contains('editando')) pintarCelda(otra, celda);
+          });
+          aplicarFijas();
+          if (!j.ok) { avisar(j.msg); return; }
+          td.classList.add('celda-guardada');
+          setTimeout(() => td.classList.remove('celda-guardada'), 1200);
+        } catch (err) {
+          fallar('No se pudo guardar «' + info.etiqueta + '». Revisá la conexión y volvé a intentar.');
+        } finally {
+          guardando = false;
+          td.classList.remove('opacity-50');
+        }
+      };
+      caja.addEventListener('focusout', (e) => {
+        // Al cambiar de ventana el foco sigue acá: no se guarda a medio escribir.
+        if (caja.contains(e.relatedTarget) || caja.contains(document.activeElement)) return;
+        guardar();
+      });
+      if (info.tipo === 'lista') caja.addEventListener('change', guardar);
+      caja.addEventListener('keydown', (e) => {
+        if (e.isComposing) return;
+        if (e.key === 'Escape') {
+          e.preventDefault(); e.stopPropagation();
+          if (!guardando) cerrar();
+        } else if (e.key === 'Enter' && !(info.tipo === 'texto_largo' && e.shiftKey)) {
+          e.preventDefault(); guardar();
+        } else if (e.key === 'Tab' && info.tipo !== 'checkbox') {
+          const celdas = Array.from(td.parentElement.querySelectorAll('td.celda-editable'));
+          const sig = celdas[celdas.indexOf(td) + (e.shiftKey ? -1 : 1)];
+          if (sig) { e.preventDefault(); editarCelda(sig); }
+        }
+      });
+      td.classList.add('editando');
+      td.replaceChildren(caja);
+      aplicarFijas();
+      (info.tipo === 'checkbox' ? (caja.querySelector('input') || caja) : caja).focus();
+      if (caja.select && info.tipo !== 'texto_largo') caja.select();
+    };
+    // Al cerrarse el editor anterior la tabla se reacomoda: vale la celda donde
+    // se apretó, no la que quedó bajo el puntero al soltar.
+    let presion = null;
+    tbody.addEventListener('pointerdown', (e) => {
+      presion = { td: e.target.closest('td[data-col]'), x: e.clientX, y: e.clientY };
+    });
+    tbody.addEventListener('click', (e) => {
+      const p = presion;
+      presion = null;
+      if (e.target.closest('button, a, [data-sel], .editando')) return;
+      if (!p || !p.td || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) return;
+      if (!infoCol[p.td.dataset.col]) return;
+      e.celdaEditada = true;
+      editarCelda(p.td);
+    });
+
     const aplicarBusquedaColumnas = () => {
       const busquedas = {};
       tabla.querySelectorAll('[data-buscar-col]').forEach(inp => {
@@ -1088,7 +1262,8 @@ require __DIR__ . '/../views/header.php';
     const btn = e.target.closest('[data-abrir]');
     if (btn) { e.preventDefault(); window.abrirTarjeta(btn.dataset.abrir); return; }
     const tr = e.target.closest('#tabla-panel tbody tr[data-id]');
-    if (tr && !e.target.closest('button, a, input, select, textarea, [data-sel]')) {
+    // Las celdas editables no abren la tarjeta (ver «Edición directa en la celda»).
+    if (tr && !e.celdaEditada && e.target !== tr && !e.target.closest('button, a, input, select, textarea, [data-sel], .celda-editable')) {
       window.abrirTarjeta(tr.dataset.id);
     }
   });

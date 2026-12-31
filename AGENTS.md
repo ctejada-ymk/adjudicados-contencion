@@ -40,6 +40,7 @@ Sistema interno de **Adjudicación y Contención** (Fiat Fadua): PHP 8.3+ puro s
 | Tarjeta del registro | `public/registro.php` |
 | Endpoints de la tarjeta | `guardar_registro.php`, `agregar_comentario.php`, `crear_registro.php`, `eliminar_registro.php` |
 | Eliminación en grupo desde la tabla | `public/eliminar_registros.php` |
+| Edición directa de una celda de la tabla | `public/guardar_celda.php` + JS «Edición directa en la celda» en `panel.php` |
 | Exportaciones | `public/exportar.php` |
 | Importación CSV/XLSX/XLS (guía: `IMPORTACION.md`) | `public/importar.php`, `src/importar.php`, `src/importar_lectores.php` |
 | Administración | `public/administracion/{campos,correo,copias}.php`, `public/administracion/usuarios/*.php` |
