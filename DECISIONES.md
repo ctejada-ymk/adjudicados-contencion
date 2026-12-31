@@ -148,6 +148,8 @@ Registro de las decisiones técnicas y de producto tomadas para este sistema, co
 - **Conflictos**: se envía el valor que mostraba la celda; si en la base ya hay otro, responde 409, no guarda y la celda pasa a mostrar el actual.
 - **Un clic edita**, así que en las celdas editables ya no abre la tarjeta: la abren el ID, las celdas no editables y, si el ID está oculto y la primera celda es editable, un botón en ella. Para un Espectador toda la fila sigue abriendo la tarjeta.
 - No se recarga la página al guardar, para no perder el orden, la búsqueda ni el scroll. La fila no se reordena hasta volver a ordenar.
+- **Recuadros**: el borde al pasar el mouse y al guardar es un `::after` dentro de la celda (`views/header.php`), con el mismo margen y radio (6px) que el campo al editar. No usar `outline` en el `td`: queda recto y desparejo.
+- **Ancho**: el editor toma el ancho de la celda (con un mínimo según el tipo) para que la columna casi no se mueva.
 
 ## Cambios de la versión 1.0.1 (aplicados en esta sesión)
 

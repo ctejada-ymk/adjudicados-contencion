@@ -40,7 +40,7 @@ Sistema interno de **Adjudicación y Contención** (Fiat Fadua): PHP 8.3+ puro s
 | Tarjeta del registro | `public/registro.php` |
 | Endpoints de la tarjeta | `guardar_registro.php`, `agregar_comentario.php`, `crear_registro.php`, `eliminar_registro.php` |
 | Eliminación en grupo desde la tabla | `public/eliminar_registros.php` |
-| Edición directa de una celda de la tabla | `public/guardar_celda.php` + JS «Edición directa en la celda» en `panel.php` |
+| Edición directa de una celda de la tabla (guía: `EDICION_TABLA.md`) | `public/guardar_celda.php` + JS «Edición directa en la celda» en `panel.php` |
 | Exportaciones | `public/exportar.php` |
 | Importación CSV/XLSX/XLS (guía: `IMPORTACION.md`) | `public/importar.php`, `src/importar.php`, `src/importar_lectores.php` |
 | Administración | `public/administracion/{campos,correo,copias}.php`, `public/administracion/usuarios/*.php` |
@@ -50,7 +50,7 @@ Sistema interno de **Adjudicación y Contención** (Fiat Fadua): PHP 8.3+ puro s
 
 ## Flujo de la tarjeta (importante)
 
-1. En la tabla, clic en una fila o en **Abrir** → `panel.php` hace `fetch('/registro.php?id=N&modal=1&volver=<query>')` e inyecta el HTML en `#modal-body`.
+1. En la tabla, clic en el ID, en una celda no editable o en el botón **Abrir tarjeta** (un clic en una celda editable la edita) → `panel.php` hace `fetch('/registro.php?id=N&modal=1&volver=<query>')` e inyecta el HTML en `#modal-body`.
 2. **Guardar** envía el form `#form-registro` (POST normal) a `/guardar_registro.php` → valida CSRF → `registro_guardar_cambios()` → flash → redirige a `/panel.php?<volver>&abrir=N`.
 3. `panel.php` lee `abrir` y reabre la tarjeta automáticamente.
 4. **Comentar** → POST a `/agregar_comentario.php` → guarda en `comentarios` → encola un email para cada usuario activo → redirige igual que guardar.
