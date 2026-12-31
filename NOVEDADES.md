@@ -2,6 +2,13 @@
 
 Registro de cambios del sistema **FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta**. Se muestra dentro del sistema en **Novedades**.
 
+## v1.0.13 · 30/12/2026
+
+### Hora correcta en historial y comentarios
+
+- El historial, los comentarios y los correos registrados ahora usan la **hora argentina**: antes figuraban 3 horas adelantados.
+- Lo guardado antes de esta versión conserva la hora anterior.
+
 ## v1.0.12 · 30/12/2026
 
 ### Copia de seguridad semanal por email

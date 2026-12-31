@@ -17,6 +17,11 @@ try {
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES   => false,
     ]);
+    // MySQL del hosting está en UTC: NOW() y CURRENT_TIMESTAMP deben dar la misma
+    // hora que PHP. Se usa el desplazamiento (-03:00) porque los nombres de zona
+    // pueden no estar cargados en el servidor.
+    $zona = new DateTimeZone((string)($config['app']['timezone'] ?? 'America/Argentina/Buenos_Aires'));
+    $pdo->exec("SET time_zone = '" . (new DateTime('now', $zona))->format('P') . "'");
 } catch (PDOException $e) {
     $debug = !empty($config['app']['debug']);
     error_log('Error de conexión a MySQL: ' . $e->getMessage());

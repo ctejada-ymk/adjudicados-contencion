@@ -136,6 +136,11 @@ Registro de las decisiones técnicas y de producto tomadas para este sistema, co
 - `tokens_usuario` y `correos` van solo con su estructura (pueden contener enlaces de recuperación). `config.local.php` no está en la copia.
 - **Límite**: 17 MB de ZIP (unos 23 MB en el email). Si se supera, no se envía y la pantalla muestra el error.
 
+## 17. Hora de la base
+
+- `config/database.php` fija `time_zone` en cada conexión con el desplazamiento de `app.timezone`, para que `NOW()`/`CURRENT_TIMESTAMP` coincidan con `date()` de PHP. El MySQL de Hostinger está en UTC.
+- Los `DATETIME` guardados antes de la v1.0.13 por la base quedaron en UTC (+3 h) y no se convirtieron.
+
 ## Cambios de la versión 1.0.1 (aplicados en esta sesión)
 
 - **Panel**: toolbar ordenado a `Exportar CSV | Exportar MySQL | Columnas | Nuevo registro`.
