@@ -2,6 +2,14 @@
 
 Registro de cambios del sistema **FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta**. Se muestra dentro del sistema en **Novedades**.
 
+## v1.0.12 · 30/12/2026
+
+### Copia de seguridad semanal por email
+
+- Nueva pantalla **Administración → Copia de seguridad** (solo Administrador): elegís el email que la recibe y la contraseña del archivo.
+- Cada lunes desde las 06:00 llega un ZIP protegido con la base completa. También podés enviarla en el momento con **Enviar una copia ahora**.
+- La pantalla muestra la última copia enviada, el último error y si la tarea programada está funcionando.
+
 ## v1.0.11 · 30/12/2026
 
 ### Historial y comentarios sin scroll propio

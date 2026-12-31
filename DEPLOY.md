@@ -141,6 +141,16 @@ php /home/uXXXXXXXX/domains/pdaadjcon.fadua.ar/public_html/bin/reintentar_correo
 
 El script sólo corre por CLI (si se pide por web devuelve 403). También se puede reintentar a mano desde **Correo · diagnóstico → Reintentar pendientes ahora**.
 
+### Copia de seguridad semanal
+
+La envía este mismo cron, sin crear otro. Se activa en **Administración → Copia de seguridad** con un email y una contraseña para el archivo. Guardá esa contraseña fuera del sistema: sin ella la copia no se puede abrir.
+
+Para restaurar (reemplaza **todos** los datos actuales de esas tablas):
+
+1. Abrir el ZIP con 7-Zip o WinRAR y extraer el `.sql` (el explorador de Windows no abre este cifrado).
+2. En phpMyAdmin, elegir la base → **Importar** → el `.sql`.
+3. Si se reinstaló en otro servidor con otra `app.secret_key`, volver a cargar la contraseña SMTP y la de la copia.
+
 ## 8. Primer ingreso y tareas inmediatas de seguridad
 
 1. Entrar a `https://pdaadjcon.fadua.ar/` → redirige a `/ingresar.php`.

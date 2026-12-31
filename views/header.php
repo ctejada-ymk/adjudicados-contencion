@@ -149,6 +149,7 @@ if (!headers_sent()) {
             <a href="/administracion/usuarios/nuevo.php" class="menu-item">Crear usuario</a>
             <a href="/administracion/usuarios/" class="menu-item">Ver usuarios</a>
             <a href="/administracion/correo.php" class="menu-item">Correo · diagnóstico</a>
+            <a href="/administracion/copias.php" class="menu-item">Copia de seguridad</a>
           </div>
         </details>
         <?php endif; ?>

@@ -14,6 +14,7 @@ Sistema de registro y seguimiento de casos de **Adjudicación** (campos 1–23) 
 - **Exportación CSV** y **exportación MySQL** (solo Administrador).
 - **Importación CSV / Excel**: botón **Importar** a la izquierda de **Exportar CSV** (para usuarios con permiso de edición) con modal de 3 pasos: archivo (`.csv`, `.xlsx`, `.xls`, arrastrar y soltar), mapeo automático/manual de columnas a campos de la base y vista previa con errores; importa por lotes con barra de progreso y aviso final. Respeta permisos y registra código e historial de cada registro. Guía en [IMPORTACION.md](IMPORTACION.md).
 - **Eliminación de varios registros** (solo Administrador): casillas en la tabla para marcar filas y borrarlas juntas. Ver [Eliminar registros](#eliminar-registros).
+- **Copia de seguridad semanal por email** (solo Administrador): ZIP con contraseña y la base completa. Ver [DEPLOY.md](DEPLOY.md).
 - **Administración**: usuarios (aprobar, rechazar, crear, editar, eliminar), campos del panel (renombrar, agregar/eliminar campos nuevos y reordenar con **arrastrar y soltar**) y **Correo · diagnóstico** (SMTP cifrado en base, prueba de envío, últimos 30 correos, reintento de pendientes).
 - **Cuentas**: registro público con confirmación de email + aprobación del Administrador; recuperación de contraseña con enlace único; edición del perfil.
 - **Novedades**: `/novedades.php` muestra `NOVEDADES.md` renderizado.
@@ -43,7 +44,7 @@ database/      esquema.sql (tablas) y seed.sql (usuarios iniciales + 59 campos)
 src/           lógica compartida (bootstrap, auth, permisos, registros, campos, mail, etc.)
 views/         header.php y footer.php (Tailwind CDN, tema carbón/grafito con acento #EF4444)
 public/        document root: panel.php, registro.php, importar.php, endpoints, novedades.php, administracion/
-bin/           reintentar_correos.php (cron)
+bin/           reintentar_correos.php (cron: correos y copia semanal)
 .opencode/     definiciones de agentes/subagentes para OpenCode
 ```
 

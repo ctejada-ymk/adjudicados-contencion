@@ -41,6 +41,7 @@ Antes de enviar, `enviar_correo_registrado()` hace un `UPDATE` condicional que m
 
 - Éxito: `enviado_en = NOW()`, `ultimo_error = NULL`.
 - Fallo: `intentos = intentos + 1`, se guarda el detalle en `ultimo_error` (máx. 500 caracteres) y `reservado_en` se libera. Un correo con envío fallido nunca se borra.
+- La copia de seguridad semanal no pasa por la cola: sale con `enviar_email_adjunto()` (ver `DECISIONES.md`, punto 16).
 - `bin/reintentar_correos.php [limite]` (CLI, default 20) toma los pendientes con `intentos < 10` y los vuelve a enviar. En Hostinger se programa por cron cada 10 minutos (ver [DEPLOY.md](DEPLOY.md)).
 - **Correo · diagnóstico** muestra los últimos 30 correos con destinatario, asunto, registro, estado (`Enviado` o `Pendiente · N intentos` + error) y permite **Reintentar pendientes ahora** (procesa hasta 20).
 

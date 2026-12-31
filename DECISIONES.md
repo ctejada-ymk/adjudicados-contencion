@@ -127,6 +127,14 @@ Registro de las decisiones técnicas y de producto tomadas para este sistema, co
 - La casilla del encabezado marca solo las filas visibles, y una fila que queda oculta por la búsqueda por columna se desmarca.
 - La columna de selección es fija a la izquierda; `aplicarFijas()` suma su ancho al desplazamiento de las columnas fijadas.
 
+## 16. Copia de seguridad semanal por email
+
+- **Decisión**: `src/copias.php` vuelca toda la base en SQL (sin `mysqldump`, que puede no estar en el hosting) y la envía como ZIP cifrado con AES-256. La contraseña es obligatoria porque la copia lleva datos de clientes; nunca sale sin cifrar.
+- **Disparo**: la llama el mismo cron `bin/reintentar_correos.php`, para no sumar otra tarea. Sale en la primera ejecución desde el lunes a las 06:00 (o apenas se activa, si nunca hubo una) y, si falla, se reintenta cada una hora.
+- **Sin cola**: `correos` no guarda adjuntos, así que la copia se envía directo y solo se anota si salió. El último error queda en `configuracion_sistema`.
+- `tokens_usuario` y `correos` van solo con su estructura (pueden contener enlaces de recuperación). `config.local.php` no está en la copia.
+- **Límite**: 17 MB de ZIP (unos 23 MB en el email). Si se supera, no se envía y la pantalla muestra el error.
+
 ## Cambios de la versión 1.0.1 (aplicados en esta sesión)
 
 - **Panel**: toolbar ordenado a `Exportar CSV | Exportar MySQL | Columnas | Nuevo registro`.

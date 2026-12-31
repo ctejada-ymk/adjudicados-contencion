@@ -102,7 +102,7 @@ function smtp_cmd($fp, string $cmd, array $esperados, string $paso): string
  * Envía un mensaje por SMTP autenticado (un solo destinatario, sin Cc).
  * Devuelve [bool enviado, ?string error].
  */
-function smtp_enviar(array $smtp, string $from, string $fromName, string $para, string $asunto, string $cuerpo, array $cabeceras): array
+function smtp_enviar(array $smtp, string $from, string $fromName, string $para, string $asunto, string $cuerpo, array $cabeceras, string $tipo = 'text/html; charset=UTF-8'): array
 {
     $host     = (string)$smtp['host'];
     $puerto   = (int)($smtp['port'] ?? 465);
@@ -150,7 +150,7 @@ function smtp_enviar(array $smtp, string $from, string $fromName, string $para, 
             'Subject: ' . mail_encabezado($asunto),
             'Reply-To: ' . $from,
             'MIME-Version: 1.0',
-            'Content-Type: text/html; charset=UTF-8',
+            'Content-Type: ' . $tipo,
             'Content-Transfer-Encoding: 8bit',
         ];
         foreach ($cabeceras as $c) $lineas[] = $c;
@@ -161,7 +161,12 @@ function smtp_enviar(array $smtp, string $from, string $fromName, string $para, 
         // Dot-stuffing: una línea que empieza con punto se escapa duplicándolo.
         $datos = preg_replace('/^\./m', '..', $datos);
 
-        fwrite($fp, $datos . "\r\n.\r\n");
+        // Un mensaje con adjunto puede necesitar varias escrituras.
+        $datos .= "\r\n.\r\n";
+        for ($i = 0, $total = strlen($datos); $i < $total; $i += $n) {
+            $n = fwrite($fp, substr($datos, $i, 65536));
+            if (!$n) throw new RuntimeException('envío: se cortó la conexión');
+        }
         smtp_leer($fp, [250], 'envío');
 
         @fwrite($fp, "QUIT\r\n");
@@ -343,6 +348,56 @@ function enviar_correo_registrado(PDO $pdo, int $correo_id, ?string $transporte 
             ->execute([mb_substr((string)$error, 0, 500), $correo_id]);
     }
     return $enviado;
+}
+
+/**
+ * Envía ahora un email con un archivo adjunto. Devuelve [bool enviado, ?string error].
+ * No pasa por la cola (la tabla `correos` no guarda adjuntos): solo se anota en
+ * `correos` si salió, y quien llama decide si reintenta.
+ */
+function enviar_email_adjunto(PDO $pdo, string $destinatario, string $asunto, string $cuerpo, string $archivo, string $datos): array
+{
+    $mc = mail_config();
+    $from = (string)$mc['from'];
+    $fromName = (string)$mc['from_name'];
+    $message_id = '<' . bin2hex(random_bytes(12)) . '@' . mail_dominio($from) . '>';
+
+    $limite = 'adj_' . bin2hex(random_bytes(12));
+    $tipo = 'multipart/mixed; boundary="' . $limite . '"';
+    $mensaje = "--$limite\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
+        . chunk_split(base64_encode($cuerpo))
+        . "--$limite\r\nContent-Type: application/zip; name=\"$archivo\"\r\nContent-Transfer-Encoding: base64\r\n"
+        . "Content-Disposition: attachment; filename=\"$archivo\"\r\n\r\n"
+        . chunk_split(base64_encode($datos))
+        . "--$limite--\r\n";
+
+    $smtp = smtp_config();
+    $transporte = mail_transporte();
+    $errores = [];
+    $ok = false;
+    if ($transporte !== 'mail' && $smtp) {
+        // El servidor puede tardar en aceptar (y analizar) el adjunto.
+        $smtp['timeout'] = max(60, (int)$smtp['timeout']);
+        [$ok, $err] = smtp_enviar($smtp, $from, $fromName, $destinatario, $asunto, $mensaje, ['Message-ID: ' . $message_id], $tipo);
+        if (!$ok) $errores[] = 'SMTP: ' . $err;
+    } elseif ($transporte === 'smtp') {
+        $errores[] = 'No hay SMTP configurado y el transporte elegido es SMTP.';
+    }
+    if (!$ok && $transporte !== 'smtp') {
+        $ok = @mail($destinatario, mail_encabezado($asunto), $mensaje, implode("\r\n", [
+            'MIME-Version: 1.0',
+            'Content-Type: ' . $tipo,
+            'From: ' . sprintf('%s <%s>', mail_encabezado($fromName), $from),
+            'Reply-To: ' . $from,
+            'Message-ID: ' . $message_id,
+        ]));
+        if (!$ok) $errores[] = 'mail(): mail() devolvió false';
+    }
+    if (!$ok) return [false, implode(' · ', $errores)];
+
+    $pdo->prepare("INSERT INTO correos (destinatario, asunto, cuerpo, message_id, intentos, enviado_en) VALUES (?,?,?,?,1,NOW())")
+        ->execute([$destinatario, $asunto, $cuerpo, $message_id]);
+    return [true, null];
 }
 
 /**
