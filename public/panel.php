@@ -990,7 +990,7 @@ require __DIR__ . '/../views/header.php';
         caja = document.createElement('div');
         // Con tabindex, un clic en una etiqueta deja el foco dentro del editor.
         caja.tabIndex = -1;
-        caja.className = 'max-h-48 min-w-[190px] overflow-auto rounded-md border border-acento/70 bg-carbon p-2 outline-none';
+        caja.className = 'max-h-48 overflow-auto rounded-md border border-acento/70 bg-carbon p-2 outline-none';
         [...new Set([...info.opciones, ...marcadas])].forEach(op => {
           const l = document.createElement('label');
           l.className = 'flex cursor-pointer items-center gap-2 rounded px-1 py-1 text-xs text-white/85 hover:bg-white/5';
@@ -1017,7 +1017,7 @@ require __DIR__ . '/../views/header.php';
         }
         if (info.max && info.tipo !== 'lista' && info.tipo !== 'fecha') caja.maxLength = info.max;
         caja.value = crudo;
-        caja.className = 'campo mt-0 px-2 py-1.5 text-xs ' + (info.tipo === 'texto_largo' ? 'min-w-[280px] resize-y' : 'min-w-[140px]');
+        caja.className = 'campo mt-0 px-2 py-1' + (info.tipo === 'texto_largo' ? ' resize-y' : '');
         leer = () => caja.value;
       }
       caja.setAttribute('aria-label', info.etiqueta);
@@ -1097,6 +1097,10 @@ require __DIR__ . '/../views/header.php';
           if (sig) { e.preventDefault(); editarCelda(sig); }
         }
       });
+      // El editor ocupa el lugar de la celda (16px de márgenes) para que la columna
+      // no cambie de ancho; solo se agranda si es muy angosta para ese tipo.
+      const minimo = { texto_largo: 280, checkbox: 190, fecha: 130 }[info.tipo] || 90;
+      caja.style.width = Math.max(minimo, Math.floor(td.getBoundingClientRect().width) - 16) + 'px';
       td.classList.add('editando');
       td.replaceChildren(caja);
       aplicarFijas();

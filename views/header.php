@@ -89,10 +89,13 @@ if (!headers_sent()) {
     #tabla-panel tbody tr:hover td.col-fija,
     #tabla-panel tbody tr:has([data-sel-fila]:checked) td.col-fija { background-color: #2E1D1F; }
     /* Edición directa en la tabla. */
+    /* El recuadro va por dentro, con la misma forma que el campo al editar. */
     #tabla-panel td.celda-editable { cursor: text; }
-    #tabla-panel td.celda-editable:not(.editando):hover { outline: 1px solid rgba(239,68,68,.55); outline-offset: -2px; }
+    #tabla-panel td.celda-editable:not(.col-fija) { position: relative; }
+    #tabla-panel td.celda-editable:not(.editando)::after { content: ''; position: absolute; inset: 7px 8px; border: 1px solid transparent; border-radius: 6px; pointer-events: none; transition: border-color .15s; }
+    #tabla-panel td.celda-editable:not(.editando):hover::after { border-color: rgba(239,68,68,.55); }
     #tabla-panel td.editando { max-width: none; overflow: visible; white-space: normal; padding: 6px 8px; }
-    #tabla-panel td.celda-guardada { outline: 1px solid rgba(52,211,153,.8); outline-offset: -2px; }
+    #tabla-panel td.celda-editable.celda-guardada:not(.editando)::after { border-color: rgba(52,211,153,.8); }
     [hidden] { display: none !important; }
     .pantalla { animation: subir .7s cubic-bezier(.2,.7,.2,1) both; }
     @keyframes subir { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
