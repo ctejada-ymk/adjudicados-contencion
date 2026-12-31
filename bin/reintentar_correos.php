@@ -3,7 +3,7 @@
 // semana, envía la copia de seguridad de la base (src/copias.php).
 // Uso: php bin/reintentar_correos.php [limite]
 // En producción se programa con cron en Hostinger (por ejemplo cada 10 minutos):
-//   php /home/USUARIO/domains/pdaadjcon.fadua.ar/public_html/bin/reintentar_correos.php 30
+//   /usr/bin/php /home/USUARIO/domains/fadua.ar/public_html/pdaadjcon/bin/reintentar_correos.php 30
 if (PHP_SAPI !== 'cli') {
     http_response_code(403);
     exit('Solo CLI');

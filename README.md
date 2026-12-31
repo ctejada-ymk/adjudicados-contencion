@@ -14,7 +14,7 @@ Sistema de registro y seguimiento de casos de **Adjudicación** (campos 1–23) 
 - **Exportación CSV** y **exportación MySQL** (solo Administrador).
 - **Importación CSV / Excel**: botón **Importar** a la izquierda de **Exportar CSV** (para usuarios con permiso de edición) con modal de 3 pasos: archivo (`.csv`, `.xlsx`, `.xls`, arrastrar y soltar), mapeo automático/manual de columnas a campos de la base y vista previa con errores; importa por lotes con barra de progreso y aviso final. Respeta permisos y registra código e historial de cada registro. Guía en [IMPORTACION.md](IMPORTACION.md).
 - **Eliminación de varios registros** (solo Administrador): casillas en la tabla para marcar filas y borrarlas juntas. Ver [Eliminar registros](#eliminar-registros).
-- **Copia de seguridad semanal por email** (solo Administrador): ZIP con contraseña, la base completa y un Excel de consulta. Ver [DEPLOY.md](DEPLOY.md).
+- **Copia de seguridad semanal por email** (solo Administrador): ZIP con contraseña, la base completa y un Excel de consulta. Guía en [COPIAS.md](COPIAS.md).
 - **Administración**: usuarios (aprobar, rechazar, crear, editar, eliminar), campos del panel (renombrar, agregar/eliminar campos nuevos y reordenar con **arrastrar y soltar**) y **Correo · diagnóstico** (SMTP cifrado en base, prueba de envío, últimos 30 correos, reintento de pendientes).
 - **Cuentas**: registro público con confirmación de email + aprobación del Administrador; recuperación de contraseña con enlace único; edición del perfil.
 - **Novedades**: `/novedades.php` muestra `NOVEDADES.md` renderizado.
@@ -113,6 +113,7 @@ El detalle técnico está en [DECISIONES.md](DECISIONES.md), sección 15.
 - [DEPLOY.md](DEPLOY.md) — despliegue en Hostinger, `.htaccess`, cron y verificación.
 - [NOTIFICACIONES.md](NOTIFICACIONES.md) — emails, cola de envío, SMTP y reintentos.
 - [IMPORTACION.md](IMPORTACION.md) — cómo importar CSV/Excel, reglas de cada campo y problemas frecuentes.
+- [COPIAS.md](COPIAS.md) — copias de seguridad semanales: activarlas, revisarlas y restaurarlas.
 - [NOVEDADES.md](NOVEDADES.md) — changelog visible en el sistema.
 - [AGENTS.md](AGENTS.md) — guía para agentes de IA que trabajen en el repo.
 

@@ -131,25 +131,19 @@ Detalle del funcionamiento de correo en [NOTIFICACIONES.md](NOTIFICACIONES.md).
 
 ## 7. Cron de reintentos de correo
 
-En hPanel → **Avanzado → Cron Jobs**, crear un cron cada 10 minutos:
+En hPanel → **Avanzado → Cron Jobs**, crear un cron **Personalizado** cada 10 minutos (minuto `*/10`, el resto `*`):
 
 ```bash
-php /home/uXXXXXXXX/domains/pdaadjcon.fadua.ar/public_html/bin/reintentar_correos.php 30
+/usr/bin/php /home/uXXXXXXXX/domains/fadua.ar/public_html/pdaadjcon/bin/reintentar_correos.php 30
 ```
 
-(Ajustar la ruta al directorio real donde quedó el repo; si el repo está en `.../pdaadjcon` y el document root apunta a `.../pdaadjcon/public`, la ruta del script es `.../pdaadjcon/bin/reintentar_correos.php`.)
+(Ajustar la ruta al directorio real donde quedó el repo. Con la opción **PHP** de Hostinger el principio del comando se agrega solo y no hay que repetirlo.)
 
 El script sólo corre por CLI (si se pide por web devuelve 403). También se puede reintentar a mano desde **Correo · diagnóstico → Reintentar pendientes ahora**.
 
 ### Copia de seguridad semanal
 
-La envía este mismo cron, sin crear otro. Se activa en **Administración → Copia de seguridad** con un email y una contraseña para el archivo. Guardá esa contraseña fuera del sistema: sin ella la copia no se puede abrir.
-
-Para restaurar (reemplaza **todos** los datos actuales de esas tablas):
-
-1. Abrir el ZIP con 7-Zip o WinRAR y extraer el `.sql` (el `.xlsx` es solo para consulta; el explorador de Windows no abre este cifrado).
-2. En phpMyAdmin, elegir la base → **Importar** → el `.sql`.
-3. Si se reinstaló en otro servidor con otra `app.secret_key`, volver a cargar la contraseña SMTP y la de la copia.
+La envía este mismo cron, sin crear otro. Se activa en **Administración → Copia de seguridad**. Cómo activarla, revisarla y restaurarla: [COPIAS.md](COPIAS.md).
 
 ## 8. Primer ingreso y tareas inmediatas de seguridad
 
