@@ -4,7 +4,7 @@
 
 Reemplazar el seguimiento manual de casos de **Adjudicación** y **Contención** por un sistema web único donde el equipo:
 
-- Cargue y actualice los 59 campos del catálogo en una tarjeta por caso.
+- Cargue y actualice los campos del catálogo (59 en la base; **Restricción** está retirado y no se muestra) en una tarjeta por caso o directo en la tabla.
 - Vea los registros en una tabla filtrable/ordenable o en un calendario por fecha.
 - Tenga trazabilidad completa de quién cambió qué y cuándo (**Historial de eventos**).
 - Discuta cada caso en un hilo de **Comentarios** que notifica por email a todo el equipo activo.
@@ -39,12 +39,12 @@ Reemplazar el seguimiento manual de casos de **Adjudicación** y **Contención**
 
 **Vista Tabla** (por defecto, `?vista=tabla`):
 
-- Columnas configurables por usuario (drawer **Columnas**): elegir columnas, reordenarlas (▲▼), fijarlas a la izquierda y restaurar las 12 columnas por defecto. Se persiste en `preferencias_usuario` (`columnas_panel`, `columnas_fijas`).
+- Columnas configurables por usuario (drawer **Columnas**): elegir columnas, reordenarlas (▲▼), fijarlas a la izquierda y restaurar las 11 columnas por defecto. Se persiste en `preferencias_usuario` (`columnas_panel`, `columnas_fijas`).
 - Orden por clic en el encabezado (cliente, numérico o alfabético) y búsqueda por columna (filtra las filas ya cargadas).
 - Filtros del servidor (drawer **Filtros**): búsqueda general `q`, rango `desde`/`hasta` sobre *Fecha de registro*, y un desplegable por cada campo de tipo lista (`f_<clave>`).
 - Filtros guardados: chips con nombre sobre la tabla, guardar la combinación activa con un nombre y eliminar con un clic (`filtros_guardados` por usuario).
 - Botones: **Columnas**, **Exportar CSV**, **Exportar MySQL** (sólo Administrador), **Nuevo registro** (POST a `/crear_registro.php`).
-- Clic en fila o **Abrir** → tarjeta modal.
+- Clic en una celda editable → se edita ahí mismo, según el rol (ver [EDICION_TABLA.md](EDICION_TABLA.md)). Clic en el ID o en una celda no editable → tarjeta modal.
 
 **Vista Calendario** (`?vista=calendario`):
 
@@ -81,7 +81,7 @@ Cada alta y cada cambio real de un campo genera una fila en `historial_eventos`:
 
 ### 2.7 Exportaciones (`/exportar.php`)
 
-- `tipo=csv`: todos los registros filtrados, con código, fechas de creación/actualización y los 59 campos (más campos nuevos activos). Separador `;`, comillas `"`, BOM UTF-8 y fechas `dd/mm/aaaa` para abrir directo en Excel. Disponible para cualquier usuario autenticado.
+- `tipo=csv`: todos los registros filtrados, con código, fechas de creación/actualización y los campos del sistema no retirados (más campos nuevos activos). Separador `;`, comillas `"`, BOM UTF-8 y fechas `dd/mm/aaaa` para abrir directo en Excel. Disponible para cualquier usuario autenticado.
 - `tipo=sql`: sólo Administrador. Volcado MySQL con estructura y datos de `campos_panel`, `registros` (filtrados), `registros_campos`, `historial_eventos` y `comentarios`, con `SET FOREIGN_KEY_CHECKS=0` para restaurar sin conflictos. No incluye usuarios ni `configuracion_sistema` (credenciales).
 
 ### 2.8 Administración

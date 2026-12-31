@@ -82,7 +82,7 @@ Registro de las decisiones técnicas y de producto tomadas para este sistema, co
 ## 9. Preferencias por usuario
 
 - **Decisión**: `preferencias_usuario` guarda JSON por usuario y clave: `columnas_panel` (lista ordenada de claves visibles), `columnas_fijas` (claves fijadas) y `filtros_guardados` (lista de `{nombre, query}`).
-- Las columnas se ordenan: primero las fijadas (en el orden guardado) y luego el resto. Si no hay preferencia, se usan 12 columnas clave por defecto. Al crear un campo nuevo, se agrega a las preferencias existentes; al eliminarlo, se quita.
+- Las columnas se ordenan: primero las fijadas (en el orden guardado) y luego el resto. Si no hay preferencia, se usan 11 columnas clave por defecto. Al crear un campo nuevo, se agrega a las preferencias existentes; al eliminarlo, se quita.
 - Los filtros guardados guardan la query string saneada (sin `vista`, `mes`, `abrir`), por lo que se pueden aplicar en tabla o calendario.
 
 ## 10. Exportaciones
@@ -94,7 +94,7 @@ Registro de las decisiones técnicas y de producto tomadas para este sistema, co
 
 - Los campos nuevos (`protegido = 0`, `columna = NULL`) admiten todos los tipos y grupo; su `clave` se genera con `slug_clave()` (sin acentos, minúsculas, `_`) y se reservan claves internas.
 - Al eliminar un campo nuevo, se copia su definición y todos sus valores a `campos_panel_respaldos` (`datos_json`, `valores_json`, `borrado_por`) y luego se borra; `registros_campos` se limpia por `ON DELETE CASCADE`. La clave se quita de las preferencias de columnas de todos los usuarios.
-- Los 59 campos del sistema no se pueden eliminar ni cambiar de tipo; sólo renombrar y reordenar.
+- Los 59 campos del sistema no se pueden eliminar ni cambiar de tipo; sólo renombrar y reordenar. Para ocultar uno, ver sección 19.
 
 ## 12. URLs y `.htaccess`
 

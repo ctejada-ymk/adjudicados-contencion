@@ -45,6 +45,7 @@ En los campos agregados desde **Administración**, el `0` de texto o número se 
 | `Fecha inválida en «…»: «0»` | La planilla tiene fórmulas que dejan `0` en celdas vacías. Resuelto en la v1.0.7: verificar en **Novedades** que esté publicada. |
 | `Opción inválida en «…»` | El valor no figura entre las opciones del campo. Corregirlo en la planilla. |
 | Aparece otro error después de corregir uno | La vista previa muestra solo el primer error de cada fila. |
+| La columna **Restricción** queda sin asignar | Es un campo retirado desde la v1.0.17: ya no se importa. El resto del archivo se importa normalmente. |
 | La columna ID o las fechas de 45, 60 y 65 días aparecen sin emparejar | Es normal: son campos automáticos. |
 
 ## Caso resuelto: planilla con ceros (30/12/2026)

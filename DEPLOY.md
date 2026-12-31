@@ -165,8 +165,9 @@ Con el navegador (o `curl`) comprobar:
 | `https://pdaadjcon.fadua.ar/` | Redirige a `/ingresar.php` (o a `/panel.php` si hay sesión) |
 | `http://pdaadjcon.fadua.ar/` | Redirige a `https://` (301) |
 | `https://pdaadjcon.fadua.ar/panel.php` sin sesión | Redirige a `/ingresar.php` |
-| Login con Administrador | Abre el panel en vista Tabla, 12 columnas por defecto |
+| Login con Administrador | Abre el panel en vista Tabla, 11 columnas por defecto |
 | **Nuevo registro** | Crea `REG-000001`, reabre la tarjeta, historial muestra "ha creado el registro…" |
+| **Editar en la tabla** | Clic en una celda, cambiar el valor y **Enter**: borde verde y el cambio figura en el historial. Con un Espectador no se edita nada |
 | Editar un campo de cada pestaña y guardar | Flash de cambios, historial con la frase "ha cambiado el '…' de '…' a '…' el dd/mm/aa a hs HH:MM Hs." |
 | Comentar | Aparece en el hilo; en **Correo · diagnóstico** hay un correo por cada usuario activo, sin Cc, asunto `[REG-000001] Nuevo comentario` |
 | Vista Calendario | Muestra el registro en la fecha del campo elegido |
