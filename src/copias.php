@@ -2,6 +2,8 @@
 // Copia de seguridad semanal de la base, enviada por email.
 // - La copia es un volcado SQL de toda la base dentro de un ZIP cifrado con
 //   contraseña (AES-256). Nunca se envía sin cifrar.
+// - No queda guardada en el servidor: el SQL se arma en memoria y el ZIP cifrado
+//   (ZipArchive necesita un archivo) se borra del temporal del sistema al leerlo.
 // - La dispara el cron de correos (bin/reintentar_correos.php): una por semana,
 //   desde los lunes a las 06:00. Si falla, se reintenta cada una hora.
 // - El destino, la contraseña (cifrada con app.secret_key) y el resultado del
@@ -11,7 +13,9 @@
 // (los cuerpos pueden incluir enlaces de recuperación de contraseña).
 const COPIA_TABLAS_SIN_DATOS = ['tokens_usuario', 'correos'];
 const COPIA_MAX_BYTES = 17 * 1024 * 1024; // en base64 ocupa ~23 MB; el límite habitual es 25 MB
+const COPIA_MAX_SQL = 150 * 1024 * 1024;  // tope del volcado en memoria
 const COPIA_CLAVE_MIN = 10;
+const COPIA_EMAIL_DEFECTO = 'ctejada@yuhmak.com'; // sugerido en la pantalla hasta que se active
 
 /**
  * Configuración y estado: email, clave (en claro), activa, ultima, intento, error, cron.
@@ -52,14 +56,14 @@ function copia_corresponde(array $cfg, ?int $ahora = null): bool
 }
 
 /**
- * Escribe el volcado SQL completo de la base en $ruta.
+ * Devuelve el volcado SQL completo de la base (en memoria, sin tocar el disco).
  */
-function copia_volcar_sql(PDO $pdo, string $ruta): void
+function copia_volcar_sql(PDO $pdo): string
 {
-    $fp = fopen($ruta, 'wb');
-    if (!$fp) throw new RuntimeException('No se pudo crear el archivo temporal de la copia.');
-    $escribir = function (string $s) use ($fp): void {
-        if (fwrite($fp, $s) !== strlen($s)) throw new RuntimeException('No se pudo escribir la copia (¿disco lleno?).');
+    $sql = '';
+    $escribir = function (string $s) use (&$sql): void {
+        $sql .= $s;
+        if (strlen($sql) > COPIA_MAX_SQL) throw new RuntimeException('La base es demasiado grande para enviarla por email.');
     };
 
     // Foto consistente: los cambios que se hagan mientras se copia no la mezclan.
@@ -105,8 +109,8 @@ function copia_volcar_sql(PDO $pdo, string $ruta): void
         $escribir("SET FOREIGN_KEY_CHECKS = 1;\n-- Fin de la copia\n");
     } finally {
         $pdo->exec('COMMIT');
-        fclose($fp);
     }
+    return $sql;
 }
 
 /**
@@ -117,20 +121,20 @@ function copia_generar_zip(PDO $pdo, string $clave, string $nombre): string
     if (!class_exists('ZipArchive')) throw new RuntimeException('Falta la extensión zip de PHP.');
     if ($clave === '') throw new RuntimeException('No se pudo leer la contraseña de la copia. Volvé a guardarla.');
 
-    $sql = tempnam(sys_get_temp_dir(), 'copia');
-    $zip = $sql . '.zip';
+    @ini_set('memory_limit', '512M');
+    $zip = tempnam(sys_get_temp_dir(), 'copia');
+    // También se borra si PHP se corta por un error fatal o por tiempo.
+    register_shutdown_function(static function () use ($zip): void { @unlink($zip); });
     try {
-        copia_volcar_sql($pdo, $sql);
         $z = new ZipArchive();
-        if ($z->open($zip, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true
-            || !$z->addFile($sql, $nombre . '.sql')
+        if ($z->open($zip, ZipArchive::OVERWRITE) !== true
+            || !$z->addFromString($nombre . '.sql', copia_volcar_sql($pdo))
             || !$z->setEncryptionName($nombre . '.sql', ZipArchive::EM_AES_256, $clave)
             || !$z->close()) {
             throw new RuntimeException('No se pudo crear el ZIP cifrado de la copia.');
         }
         $datos = (string)file_get_contents($zip);
     } finally {
-        @unlink($sql);
         @unlink($zip);
     }
     if ($datos === '') throw new RuntimeException('El ZIP de la copia quedó vacío.');

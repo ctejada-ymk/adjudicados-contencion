@@ -132,6 +132,7 @@ Registro de las decisiones técnicas y de producto tomadas para este sistema, co
 - **Decisión**: `src/copias.php` vuelca toda la base en SQL (sin `mysqldump`, que puede no estar en el hosting) y la envía como ZIP cifrado con AES-256. La contraseña es obligatoria porque la copia lleva datos de clientes; nunca sale sin cifrar.
 - **Disparo**: la llama el mismo cron `bin/reintentar_correos.php`, para no sumar otra tarea. Sale en la primera ejecución desde el lunes a las 06:00 (o apenas se activa, si nunca hubo una) y, si falla, se reintenta cada una hora.
 - **Sin cola**: `correos` no guarda adjuntos, así que la copia se envía directo y solo se anota si salió. El último error queda en `configuracion_sistema`.
+- **No se guarda en el servidor ni en Git**: el SQL se arma en memoria; el ZIP ya cifrado pasa por el temporal del sistema (fuera de la web) y se borra enseguida. Solo existe como adjunto del email.
 - `tokens_usuario` y `correos` van solo con su estructura (pueden contener enlaces de recuperación). `config.local.php` no está en la copia.
 - **Límite**: 17 MB de ZIP (unos 23 MB en el email). Si se supera, no se envía y la pantalla muestra el error.
 

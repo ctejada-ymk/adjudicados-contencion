@@ -8,6 +8,7 @@ Registro de cambios del sistema **FADUA S.A. · Registos de Adjudicados y Conten
 
 - Nueva pantalla **Administración → Copia de seguridad** (solo Administrador): elegís el email que la recibe y la contraseña del archivo.
 - Cada lunes desde las 06:00 llega un ZIP protegido con la base completa. También podés enviarla en el momento con **Enviar una copia ahora**.
+- La copia solo viaja adjunta en el email: no queda guardada en el servidor.
 - La pantalla muestra la última copia enviada, el último error y si la tarea programada está funcionando.
 
 ## v1.0.11 · 30/12/2026

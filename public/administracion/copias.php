@@ -85,7 +85,7 @@ require __DIR__ . '/../../views/header.php';
         <div class="grid gap-4 sm:grid-cols-2">
           <div>
             <label class="etiqueta" for="cp-email">Email que recibe la copia</label>
-            <input id="cp-email" name="email" type="email" required maxlength="255" class="campo" value="<?= e($cfg['email']) ?>">
+            <input id="cp-email" name="email" type="email" required maxlength="255" class="campo" value="<?= e($cfg['email'] !== '' ? $cfg['email'] : COPIA_EMAIL_DEFECTO) ?>">
           </div>
           <div>
             <label class="etiqueta" for="cp-clave">Contraseña del archivo</label>
@@ -112,7 +112,7 @@ require __DIR__ . '/../../views/header.php';
     </div>
 
     <div class="ayuda mt-6 text-xs leading-relaxed">
-      <strong class="text-white/80">Guardá la contraseña fuera del sistema.</strong> Sin ella no se puede abrir ninguna copia. El archivo incluye todos los registros, comentarios, historial, campos y usuarios, y se abre con 7-Zip o WinRAR.
+      <strong class="text-white/80">Guardá la contraseña fuera del sistema.</strong> Sin ella no se puede abrir ninguna copia. El archivo incluye todos los registros, comentarios, historial, campos y usuarios, y se abre con 7-Zip o WinRAR. Solo viaja adjunto en el email: no queda guardado en el servidor.
     </div>
   </div>
 </section>
