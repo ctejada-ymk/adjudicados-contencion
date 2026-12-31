@@ -50,6 +50,11 @@ const CAMPOS_PANEL_BLOQUEADOS = [
     'fecha_comunicacion_65',  // fecha_60 + 15 días
 ];
 
+// Campos del sistema retirados: no aparecen en ninguna pantalla, importación ni
+// exportación de datos. Su columna y sus valores siguen en la base; para volver
+// a mostrar uno alcanza con sacarlo de esta lista.
+const CAMPOS_PANEL_RETIRADOS = ['restriccion_fecha'];
+
 // Largo máximo de las columnas VARCHAR de `registros` (TEXT = 5000).
 const REGISTROS_LARGOS_COLUMNAS = [
     'tipo' => 30, 'id_registro' => 60, 'asesor' => 120, 'ofe' => 40, 'grupo' => 30, 'orden' => 30,
@@ -69,7 +74,10 @@ const REGISTROS_LARGOS_COLUMNAS = [
 function campos_panel_listar(PDO $pdo, bool $solo_activos = false): array
 {
     $sql = 'SELECT * FROM campos_panel' . ($solo_activos ? ' WHERE activo = 1' : '') . " ORDER BY (grupo = 'contencion'), orden, id";
-    return $pdo->query($sql)->fetchAll();
+    return array_values(array_filter(
+        $pdo->query($sql)->fetchAll(),
+        fn($c) => !in_array((string)$c['clave'], CAMPOS_PANEL_RETIRADOS, true)
+    ));
 }
 
 /** Campos activos indexados por clave. */
@@ -393,7 +401,8 @@ function campo_panel_mover(PDO $pdo, int $campo_id, int $dir): array
     $dir = $dir < 0 ? -1 : 1;
     $signo = $dir < 0 ? '<' : '>';
     $orden_sql = $dir < 0 ? 'orden DESC, id DESC' : 'orden ASC, id ASC';
-    $vec = $pdo->prepare("SELECT id, orden FROM campos_panel WHERE activo = 1 AND grupo = ? AND id <> ? AND (orden $signo ? OR (orden = ? AND id $signo ?)) ORDER BY $orden_sql LIMIT 1");
+    $retirados = implode(',', array_map([$pdo, 'quote'], CAMPOS_PANEL_RETIRADOS)) ?: "''";
+    $vec = $pdo->prepare("SELECT id, orden FROM campos_panel WHERE activo = 1 AND clave NOT IN ($retirados) AND grupo = ? AND id <> ? AND (orden $signo ? OR (orden = ? AND id $signo ?)) ORDER BY $orden_sql LIMIT 1");
     $vec->execute([$campo['grupo'], $campo_id, (int)$campo['orden'], (int)$campo['orden'], $campo_id]);
     $v = $vec->fetch();
     if (!$v) return ['ok' => true, 'msg' => ''];
@@ -428,9 +437,7 @@ function campo_panel_reordenar(PDO $pdo, array $ids, string $grupo): array
     $ids = array_values(array_unique(array_filter(array_map('intval', $ids), fn($i) => $i > 0)));
     if (!$ids) return ['ok' => false, 'msg' => 'No se recibieron campos para reordenar.'];
 
-    $st = $pdo->prepare("SELECT id FROM campos_panel WHERE grupo = ?");
-    $st->execute([$grupo]);
-    $validos = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    $validos = array_map(fn($c) => (int)$c['id'], campos_panel_grupo($pdo, $grupo, false));
     if (count($ids) !== count($validos) || array_diff($ids, $validos)) {
         return ['ok' => false, 'msg' => 'La lista de campos no coincide con los del grupo.'];
     }

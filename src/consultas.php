@@ -7,7 +7,7 @@ function panel_columnas_por_defecto(): array
     return [
         'fecha_registro', 'id_registro', 'nombre_apellido', 'asesor', 'ofe', 'tipo',
         'estado_pedido', 'estado_cupon', 'estado_carpeta_crediticia', 'estado_65',
-        'estado_placa', 'restriccion_fecha',
+        'estado_placa',
     ];
 }
 

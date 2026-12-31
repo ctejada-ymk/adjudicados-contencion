@@ -18,7 +18,7 @@ Registro de las decisiones técnicas y de producto tomadas para este sistema, co
 ### 2.1 Etiquetas y opciones del catálogo
 
 - Se respetan **exactamente** los textos originales, incluidos errores de tipeo y duplicados: `Coodeudor` (no "Codeudor"), `Fecha de envió` (con tilde), `Estado de cupón pos pedido` (por "post"), `Observaciones` repetido en los campos 19, 27, 31, 36, 48, 53 y 58, `Campaña…`, etc.
-- `Restricción` (campo 59) es un campo de tipo **fecha** (`restriccion_fecha`).
+- `Restricción` (campo 59) es un campo de tipo **fecha** (`restriccion_fecha`). Retirado en la v1.0.17 (ver sección 19).
 - `Tipo de cliente` (campo 52) es columna `tipo_cliente`.
 - Las opciones se guardan una por línea en `campos_panel.opciones`; las singularidades se conservan: `OFE` = Noelia, Daiana, Ariana; campo 30 (Forma a los 30 días) y 40 (Forma a los 65 días) usan `Otros`; campos 26 y 29 usan `Otro`.
 - **Etiquetas duplicadas en el historial**: `campo_panel_etiqueta_historial()` agrega el número original al final (`Observaciones (N.º 48)`); en la tarjeta, `campo_panel_badge_numero()` muestra el badge `N.º 48` junto a la etiqueta.
@@ -150,6 +150,12 @@ Registro de las decisiones técnicas y de producto tomadas para este sistema, co
 - No se recarga la página al guardar, para no perder el orden, la búsqueda ni el scroll. La fila no se reordena hasta volver a ordenar.
 - **Recuadros**: el borde al pasar el mouse y al guardar es un `::after` dentro de la celda (`views/header.php`), con el mismo margen y radio (6px) que el campo al editar. No usar `outline` en el `td`: queda recto y desparejo.
 - **Ancho**: el editor toma el ancho de la celda (con un mínimo según el tipo) para que la columna casi no se mueva.
+
+## 19. Campos retirados
+
+- `CAMPOS_PANEL_RETIRADOS` (`src/campos_panel.php`) oculta campos del sistema en todas las pantallas, la importación, el CSV y el Excel. Hoy: `restriccion_fecha`, a pedido del usuario.
+- **No se borra la columna ni sus valores**: siguen en `registros`, en la exportación MySQL, en el `.sql` de la copia semanal y en el historial. Para volver a mostrar el campo, sacarlo de la lista. No hace falta tocar la base al publicar.
+- El catálogo de la base sigue teniendo 59 campos; en pantalla se ven 58.
 
 ## Cambios de la versión 1.0.1 (aplicados en esta sesión)
 

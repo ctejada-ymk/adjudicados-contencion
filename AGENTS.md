@@ -8,7 +8,7 @@ Sistema interno de **Adjudicación y Contención** (Fiat Fadua): PHP 8.3+ puro s
 
 ## Reglas de oro
 
-1. **No tocar el catálogo de 59 campos del sistema sin pedido explícito.** Las etiquetas y opciones son exactas, con sus errores de tipeo a propósito (`Coodeudor`, `Fecha de envió`, `Estado de cupón pos pedido`, `Restricción` es fecha, etc.). Ver `database/seed.sql`.
+1. **No tocar el catálogo de 59 campos del sistema sin pedido explícito** (para ocultar uno: `CAMPOS_PANEL_RETIRADOS`; hoy, `Restricción`). Las etiquetas y opciones son exactas, con sus errores de tipeo a propósito (`Coodeudor`, `Fecha de envió`, `Estado de cupón pos pedido`, `Restricción` es fecha, etc.). Ver `database/seed.sql`.
 2. **Los campos nuevos no se agregan con `ALTER TABLE`**: se crean desde `/administracion/campos.php` y sus valores viven en `registros_campos`. `campo_panel_guardar()`/`campo_panel_eliminar()` manejan el catálogo y los respaldos.
 3. **Todo POST valida CSRF** con `csrf_valido()` / `csrf_campo()`. Toda salida de datos dinámicos pasa por `e()`. Toda consulta usa PDO preparado; los nombres de columna sólo se interpolan tras validar `/^[a-z0-9_]+$/`.
 4. **Nunca commitear `config/config.local.php` ni `storage/`.** Están en `.gitignore`. No escribir credenciales reales en docs, seeds ni código.

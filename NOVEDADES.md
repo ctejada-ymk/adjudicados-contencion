@@ -2,6 +2,13 @@
 
 Registro de cambios del sistema **FADUA S.A. · Registos de Adjudicados y Contención - Plan de Ahorro Salta**. Se muestra dentro del sistema en **Novedades**.
 
+## v1.0.17 · 30/12/2026
+
+### Se quitó la columna Restricción
+
+- **Restricción** ya no aparece en la tabla, la tarjeta, los filtros, el calendario, la importación ni las exportaciones CSV y Excel.
+- Las fechas que ya estaban cargadas no se borraron: siguen guardadas en la base.
+
 ## v1.0.16 · 30/12/2026
 
 ### Edición en la tabla más prolija
